@@ -90,7 +90,7 @@ class inventaireApi extends Controller
         ];
 
 
-        $listeInventaireDispo = $this->inventaireModel->recuperationListeInventaireDispo($criteria);
+        $listeInventaireDispo = $this->inventaireModel->recuperationListeInventaireDispo($criteria, $this->getSecurityService()->getCodeSocieteUser());
         $tab = [];
         foreach ($listeInventaireDispo as $keys => $listes) {
             foreach ($listes as $key => $liste) {

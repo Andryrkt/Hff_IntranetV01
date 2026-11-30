@@ -68,6 +68,7 @@ class DetailInventaireController extends Controller
      */
     public function listeDetailInventaire(Request $request)
     {
+        // initialisation de la recherche
         $agence = $this->transformEnSeulTableauAvecKey($this->InventaireModel->recuperationAgenceIrium());
         $this->dateDebut->modify('first day of this month');
         $this->DetailInventaireSearch
@@ -75,21 +76,27 @@ class DetailInventaireController extends Controller
             ->setDateDebut($this->dateDebut)
             ->setDateFin($this->datefin)
         ;
+
+        // creation du formulaire de recherche
         $form = $this->getFormFactory()->createBuilder(
             detailInventaireSearchType::class,
             $this->DetailInventaireSearch,
             [
-                'method' => 'POST'
+                'method' => 'POST',
+                'code_societe' => $this->getSecurityService()->getCodeSocieteUser(),
             ]
         )->getForm();
         $form->handleRequest($request);
-        $criteria = $this->DetailInventaireSearch;
 
+        // récupération des critères de recherche
+        $criteria = $this->DetailInventaireSearch;
         $data = [];
         $this->getSessionService()->set('detail_invetaire_search_criteria', $criteria);
+
+        // traitement du formulaire de recherche (récupération des données selon les critères de recherche)
         if ($form->isSubmitted() && $form->isValid()) {
             $criteria =  $form->getdata();
-            $listInvent = $this->InventaireModel->ligneInventaire($criteria);
+            $listInvent = $this->InventaireModel->ligneInventaire($criteria, $this->getSecurityService()->getCodeSocieteUser());
             $data = $this->recupData($listInvent);
         }
 
@@ -104,7 +111,7 @@ class DetailInventaireController extends Controller
     public function exportExcel()
     {
         $criteria = $this->getSessionService()->get('detail_invetaire_search_criteria');
-        $listInvent = $this->InventaireModel->ligneInventaire($criteria);
+        $listInvent = $this->InventaireModel->ligneInventaire($criteria, $this->getSecurityService()->getCodeSocieteUser());
         $data = $this->recupData($listInvent);
         $header = [
             'saisie_compte' => 'Saisie Comptage',
@@ -133,7 +140,7 @@ class DetailInventaireController extends Controller
         $this->exportDonneesExcel($data);
     }
 
-    public function recupData($inventDispo)
+    public function recupData(array $inventDispo)
     {
         $data = [];
         if (!empty($inventDispo)) {
