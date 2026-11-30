@@ -31,10 +31,6 @@ trait ValidatorNotificationTrait
      * @param string $message     Le message à envoyer.
      * @param string $numeroDevis Le numéro de devis concerné.
      * @param bool   $success     Indique si l'opération a réussi.
-     * @param array|null $structuredParams Tableau structuré des paramètres de recherche (session).
-     * @param string $paramPrefix Name de l'input de recherche.
-     * @param array $routeParams  Paramètres de la route.
-     * @param array|null $queryParams  Paramètres de la requête.
      */
     private function sendNotificationDevisMagasin(
         string $message,
