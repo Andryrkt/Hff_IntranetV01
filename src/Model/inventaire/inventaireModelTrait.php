@@ -17,6 +17,10 @@ trait InventaireModelTrait
         }
         return $agence;
     }
+    // PRINCIPAL : inventaires de type T (art_invp) ; SECONDAIRE : type D (art_invs)
+    private function stock($criteria){
+        return $criteria->getStock() === 'SECONDAIRE' ? "AND ainvi_typinv = 'D'" : "AND ainvi_typinv = 'T'";
+    }
     private function invenatireDispoligne($criteria){
         // dd(TableauEnStringService::TableauEnString(',',$criteria->getInventaireDispo()));
         if (!empty($criteria->getInventaireDispo())) {
