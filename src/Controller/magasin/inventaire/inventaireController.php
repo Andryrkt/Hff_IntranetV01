@@ -75,7 +75,7 @@ class InventaireController extends Controller
 
         $data  = [];
         if ($request->query->get('action') !== 'oui') {
-            $listInvent = $this->inventaireModel->listeInventaire($criteria);
+            $listInvent = $this->inventaireModel->listeInventaire($criteria, $this->getSecurityService()->getCodeSocieteUser());
             $data = $this->recupDataList($listInvent, true);
         }
 
@@ -127,7 +127,7 @@ class InventaireController extends Controller
     {
         $criteriaTAb = $this->getSessionService()->get('inventaire_search_criteria');
         $this->inventaireSearch->arrayToObjet($criteriaTAb);
-        $listInvent = $this->inventaireModel->listeInventaire($this->inventaireSearch);
+        $listInvent = $this->inventaireModel->listeInventaire($this->inventaireSearch, $this->getSecurityService()->getCodeSocieteUser());
         $data = $this->recupDataList($listInvent);
         $header = [
             'saisie_compte' => 'Saisie compte',

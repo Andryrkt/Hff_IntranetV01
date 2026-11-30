@@ -17,12 +17,16 @@ trait InventaireModelTrait
         }
         return $agence;
     }
+    // PRINCIPAL : inventaires de type T (art_invp) ; SECONDAIRE : type D (art_invs)
+    private function stock($criteria){
+        return $criteria->getStock() === 'SECONDAIRE' ? "AND ainvi_typinv = 'D'" : "AND ainvi_typinv = 'T'";
+    }
     private function invenatireDispoligne($criteria){
         // dd(TableauEnStringService::TableauEnString(',',$criteria->getInventaireDispo()));
         if (!empty($criteria->getInventaireDispo())) {
-            $agence = "AND ainvi_numinv  IN (".TableauEnStringService::TableauEnString(',',$criteria->getInventaireDispo() ).")";
+            $agence = "AND i.ainvi_numinv_mait IN (".TableauEnStringService::TableauEnString(',',$criteria->getInventaireDispo() ).")";
         }else{
-            $agence = "AND ainvi_numinv  IN ('')";
+            $agence = "AND i.ainvi_numinv_mait IN ('')";
         }
         return $agence;
     }
@@ -46,7 +50,7 @@ trait InventaireModelTrait
 
     private function agenceArray(array $criteria){
         if (!empty($criteria['agence'])) {
-            $agence = "WHERE ainvi_succ IN ('".$criteria['agence']."')";
+            $agence = "AND ainvi_succ IN ('".$criteria['agence']."')";
         }else{
             $agence = "";
         }
