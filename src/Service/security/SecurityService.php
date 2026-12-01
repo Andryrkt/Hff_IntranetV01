@@ -28,6 +28,7 @@ class SecurityService
     private const ROUTES_PUBLIQUES = ['security_signin', 'auth_deconnexion', 'sso_connect'];
     private const PREFIXES_API = ['api_'];
     private const PREFIXES_EXPORT = ['export_'];
+    private const PREFIXES_ADMIN = ['admin_'];
 
     // ─── Constantes de permissions (évite les fautes de frappe) ─────────────
     public const PERMISSION_VOIR             = 'peutVoir';
@@ -102,20 +103,16 @@ class SecurityService
         );
 
         // Route publique ou Route Export → laisse passer sans aucun contrôle
-        if ($this->estRoutePublique($nomRoute) || $this->estRouteExport($nomRoute)) {
+        if ($this->estRoutePublique($nomRoute) || $this->routeStartsWithPrefix($nomRoute, self::PREFIXES_EXPORT)) {
             return null;
         }
 
         // Routes API : contrôle JWT ou Session (Intranet)
-        if ($this->estRouteApi($nomRoute)) {
-            if ($nomRoute === 'api_login') {
-                return null;
-            }
+        if ($this->routeStartsWithPrefix($nomRoute, self::PREFIXES_API)) {
+            if ($nomRoute === 'api_login') return null;
 
             // Si l'utilisateur est déjà connecté par session PHP (appels internes JS), on autorise
-            if ($this->dataService->isUserConnected()) {
-                return null;
-            }
+            if ($this->dataService->isUserConnected()) return null;
 
             // Sinon, on exige un token JWT (appels externes, ex: React)
             $authHeader = $request->headers->get('Authorization');
@@ -126,37 +123,28 @@ class SecurityService
             $jwtService = new \App\Service\security\JwtService();
             $payload = $jwtService->decode($matches[1]);
 
-            if (!$payload) {
-                return new \Symfony\Component\HttpFoundation\JsonResponse(['error' => 'Token invalide ou expiré'], 401);
-            }
+            if (!$payload) return new \Symfony\Component\HttpFoundation\JsonResponse(['error' => 'Token invalide ou expiré'], 401);
 
             return null; // Token valide, on laisse passer
         }
 
         // Non connecté → redirection vers login (avec URL de retour)
-        if (!$this->dataService->isUserConnected()) {
-            return new RedirectResponse($this->genererUrlConnexion());
-        }
+        if (!$this->dataService->isUserConnected()) return new RedirectResponse($this->genererUrlConnexion());
+
+        // Connecté + Route admin + est admin -> laisser passer
+        if ($this->routeStartsWithPrefix($nomRoute, self::PREFIXES_ADMIN) && $this->estAdmin()) return null;
 
         // Connecté et route semi-privee → laisse passer
-        if ($this->estRouteSemiPrivee($nomRoute)) {
-            return null;
-        }
+        if ($this->estRouteSemiPrivee($nomRoute)) return null;
 
         // Connecté mais profil non selectionné → redirection vers login
-        if ($this->dataService->getProfilId() === null) {
-            return new RedirectResponse($this->genererUrlConnexion());
-        }
+        if ($this->dataService->getProfilId() === null) return new RedirectResponse($this->genererUrlConnexion());
 
         // Si accueil
-        if ($nomRoute === self::ROUTE_ACCUEIL) {
-            return null;
-        }
+        if ($nomRoute === self::ROUTE_ACCUEIL) return null;
 
         // Connecté mais peutVoir = false → 403
-        if (!$this->verifierPermission(self::PERMISSION_VOIR, $nomRoute)) {
-            throw new AccessDeniedException();
-        }
+        if (!$this->verifierPermission(self::PERMISSION_VOIR, $nomRoute)) throw new AccessDeniedException();
 
         return null;
     }
@@ -431,23 +419,14 @@ class SecurityService
         return $nomRoute !== null && in_array($nomRoute, self::ROUTES_SEMI_PRIVEES, true);
     }
 
-    private function estRouteApi(?string $nomRoute): bool
+    private function routeStartsWithPrefix(?string $routeName, array $prefixes): bool
     {
-        if ($nomRoute === null) return false;
+        if ($routeName === null) return false;
 
-        foreach (self::PREFIXES_API as $prefix) {
-            if (str_starts_with($nomRoute, $prefix)) return true;
+        foreach ($prefixes as $prefix) {
+            if (str_starts_with($routeName, $prefix)) return true;
         }
-        return false;
-    }
 
-    private function estRouteExport(?string $nomRoute): bool
-    {
-        if ($nomRoute === null) return false;
-
-        foreach (self::PREFIXES_EXPORT as $prefix) {
-            if (str_starts_with($nomRoute, $prefix)) return true;
-        }
         return false;
     }
 

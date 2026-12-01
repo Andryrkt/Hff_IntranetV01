@@ -204,6 +204,20 @@ class DitRiSoumisAValidationController extends Controller
 
     private function validerFichier(UploadedFile $file): bool
     {
+        // Upload refusé par PHP (taille > upload_max_filesize, envoi interrompu...) : pas de fichier temporaire,
+        // getSize()/getMimeType() lèveraient « The "" file does not exist or is not readable ».
+        if (!$file->isValid()) {
+            $tropVolumineux = in_array($file->getError(), [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
+            $this->historiqueOperation->sendNotificationSoumission(
+                $tropVolumineux
+                    ? sprintf('Le fichier est trop volumineux (max %d Mo)', UploadedFile::getMaxFilesize() / 1024 / 1024)
+                    : 'Le fichier n\'a pas pu être téléchargé, veuillez réessayer.',
+                $file->getClientOriginalName(),
+                'dit_index'
+            );
+            return false;
+        }
+
         // Validation de la taille (5MB max)
         if ($file->getSize() > 5 * 1024 * 1024) {
             $this->historiqueOperation->sendNotificationSoumission(

@@ -11,6 +11,7 @@ class InventaireModel extends Model
     use ConversionModel;
     use FormatageTrait;
     use InventaireModelTrait;
+    use LignesInventaireTrait;
     public function recuperationAgenceIrium()
     {
         $statement = " SELECT  trim(asuc_num) as asuc_num ,
@@ -39,94 +40,67 @@ class InventaireModel extends Model
             }, $dataUtf8);
     }
 
-    public function listeInventaire($criteria)
+    public function listeInventaire($criteria, string $codeSociete)
     {
         $agence = $this->agence($criteria);
         $dateD = $this->dateDebut($criteria);
         $dateF = $this->dateFin($criteria);
-        $statement = "SELECT  
-        
-            decode((select count(*) from art_invp where ainvp_numinv = (SELECT  MAX(ainvi_numinv) FROM art_invi WHERE ainvi_numinv_mait = ainvi.ainvi_numinv_mait ) and ainvp_ctrlok > 0 and ainvp_stktheo > 0),0,'Non','Oui') as saisie_comptage,
-            (select max(b.ainvi_sequence) from art_invi b where b.ainvi_numinv_mait = ainvi.ainvi_numinv) as comptage_encours,
+        $stock = $this->stock($criteria);
 
-                ainvi_numinv_mait as numero_inv, 
-                ainvi_date as ouvert_le, 
-                (SELECT MAX(DATE (ladm_date)) FROM log_art_invi A 
-                JOIN log_adm b ON A.ladm_id = b.ladm_id
-                WHERE A.ainvi_soc = ainvi.ainvi_soc
-                AND A.ainvi_numinv = (SELECT  MAX(ainvi_numinv) FROM art_invi WHERE ainvi_numinv_mait = ainvi.ainvi_numinv_mait )
-                AND A.ainvi_cloture = 'O'
-                ) AS date_clo,
-                TRIM(ainvi_comment) as description,
-                 (
-                    select
-                        Count(distinct astp_casier)
-                    from
-                        art_invp,
-                        art_stp
-                    WHERE
-                        ainvp_soc = ainvi_soc
-                        AND ainvp_succ = ainvi_succ
-                        AND ainvp_numinv = ainvi_numinv
-                        AND ainvp_stktheo <> 0
-                        AND astp_succ = ainvp_succ
-                        AND astp_constp = ainvp_constp
-                        AND astp_refp = ainvp_refp
-                )  as nbre_casier,
-                count(ainvp_refp) as nbre_ref,
-                ROUND(sum(ainvp_stktheo)) as qte_comptee,
-                 CASE
-                    WHEN (
-                        select
-                            Count(ainvp_refp) from art_invp WHERE  ainvp_soc = ainvi_soc
-                            AND ainvp_succ = ainvi_succ
-                            AND ainvp_numinv = ainvi_numinv
-                            AND ainvp_ecart <> 0
-                            ) = 0
-                        AND (
-                        select Count(ainvp_refp) from art_invp WHERE ainvp_soc = ainvi_soc
-                            AND ainvp_succ = ainvi_succ
-                            AND ainvp_numinv = ainvi_numinv
-                            AND ainvp_ctrlok = 0
-                            AND ainvp_nbordereau > 0
-                            ) = 0 AND (
-                            (SELECT MAX(DATE (ladm_date)) FROM log_art_invi A 
-                JOIN log_adm b ON A.ladm_id = b.ladm_id
-                WHERE A.ainvi_soc = ainvi.ainvi_soc
-                AND A.ainvi_numinv = (SELECT  MAX(ainvi_numinv) FROM art_invi WHERE ainvi_numinv_mait = ainvi.ainvi_numinv_mait )
-                AND A.ainvi_cloture = 'O'
-                ) ='' ) THEN 
-                            'SOLDE'
-                    ELSE 
-                    (SELECT DECODE (ainvi_cloture, 'O', 'CLOTURE', 'ENCOURS') 
-                    FROM  art_invi WHERE ainvi_numinv = ( SELECT MAX(ainvi_numinv) FROM  art_invi WHERE ainvi_numinv_mait = ainvi.ainvi_numinv_mait)        
-                     )
-                END as statut,
-                trunc(sum(ainvp_prix * ainvp_stktheo)) as Montant
-                FROM
-                art_invi ainvi
-                INNER JOIN art_invp s ON s.ainvp_numinv = ainvi.ainvi_numinv_mait
-                  WHERE ainvi.ainvi_soc = 'HF'
-                AND ainvi.ainvi_sequence = 1
-                AND (
-                    s.ainvp_stktheo <> 0
-                    OR s.ainvp_ecart <> 0
-                )
-                $agence
-                $dateD
-                $dateF
-             AND ainvi.ainvi_comment NOT LIKE 'KPI STOCK%'
-                group by
-                ainvi_numinv_mait,
-                ainvi_date,
-                ainvi_comment,
-                ainvi_cloture,
-                nbre_casier,
-                date_clo,
-                statut,
-                saisie_comptage,
-                comptage_encours
-                order by ainvi_numinv_mait desc
+        // inventaires maîtres (séquence 1) correspondant aux critères
+        $maitres = "SELECT ainvi_numinv FROM art_invi
+                    WHERE ainvi_soc = '$codeSociete' AND ainvi_sequence = 1
+                    $stock $agence $dateD $dateF
+                    AND ainvi_comment NOT LIKE 'KPI STOCK%'";
+        $lignes = $this->sqlLignesInventaire("AND i.ainvi_numinv_mait IN ($maitres)");
+
+        $statement = "SELECT
+                decode(a.nb_saisie, 0, 'Non', 'Oui')                    as saisie_comptage,
+                a.comptage_encours                                      as comptage_encours,
+                ainvi.ainvi_numinv_mait                                 as numero_inv,
+                ainvi.ainvi_date                                        as ouvert_le,
+                (SELECT MAX(DATE(ladm_date)) FROM log_art_invi la
+                    JOIN log_adm b ON la.ladm_id = b.ladm_id
+                  WHERE la.ainvi_soc = ainvi.ainvi_soc
+                    AND la.ainvi_numinv = a.dernier_numinv
+                    AND la.ainvi_cloture = 'O')                         as date_clo,
+                TRIM(ainvi.ainvi_comment)                               as description,
+                CASE ainvi.ainvi_typinv WHEN 'D' THEN
+                    (SELECT count(distinct astp_casier) FROM art_invs, art_stp
+                      WHERE ainvs_soc = ainvi.ainvi_soc AND ainvs_succ = ainvi.ainvi_succ
+                        AND ainvs_numinv = ainvi.ainvi_numinv AND ainvs_stktheo <> 0
+                        AND astp_soc = ainvs_soc AND astp_succ = ainvs_succ
+                        AND astp_constp = ainvs_constp AND astp_refp = ainvs_refp)
+                ELSE
+                    (SELECT count(distinct astp_casier) FROM art_invp, art_stp
+                      WHERE ainvp_soc = ainvi.ainvi_soc AND ainvp_succ = ainvi.ainvi_succ
+                        AND ainvp_numinv = ainvi.ainvi_numinv AND ainvp_stktheo <> 0
+                        AND astp_soc = ainvp_soc AND astp_succ = ainvp_succ
+                        AND astp_constp = ainvp_constp AND astp_refp = ainvp_refp)
+                END                                                     as nbre_casier,
+                a.nbre_ref                                              as nbre_ref,
+                a.qte_comptee                                           as qte_comptee,
+                decode(der.ainvi_cloture, 'O', 'CLOTURE', 'ENCOURS')    as statut,
+                a.montant                                               as Montant
+            FROM art_invi ainvi
+            JOIN (
+                SELECT l.mait,
+                    max(dern.seq_max)                                                       as comptage_encours,
+                    max(dern.numinv)                                                        as dernier_numinv,
+                    sum(case when l.seq = 1 and (l.stktheo <> 0 or l.ecart <> 0) then 1 else 0 end) as nbre_ref,
+                    ROUND(sum(case when l.seq = 1 then l.stktheo else 0 end))               as qte_comptee,
+                    trunc(sum(case when l.seq = 1 then l.prix * l.stktheo else 0 end))      as montant,
+                    sum(case when l.numinv = dern.numinv and l.ctrlok > 0 and l.stktheo > 0 then 1 else 0 end) as nb_saisie
+                FROM ($lignes) l
+                JOIN (SELECT ainvi_numinv_mait as mait, max(ainvi_numinv) as numinv, max(ainvi_sequence) as seq_max
+                        FROM art_invi WHERE ainvi_soc = '$codeSociete' GROUP BY 1) dern ON dern.mait = l.mait
+                GROUP BY l.mait
+            ) a ON a.mait = ainvi.ainvi_numinv
+            JOIN art_invi der ON der.ainvi_numinv = a.dernier_numinv
+            WHERE ainvi.ainvi_soc = '$codeSociete'
+              AND ainvi.ainvi_sequence = 1
+              AND a.nbre_ref > 0
+            ORDER BY ainvi.ainvi_numinv_mait DESC
         ";
         $result = $this->connect->executeQuery($statement);
         $data = $this->connect->fetchResults($result);
@@ -161,26 +135,19 @@ class InventaireModel extends Model
 
     public function inventaireLigneEC($numInvMax)
     {
-        $statement = "SELECT 
-                    COUNT(distinct ainvp_refp) as nombre_ref,
-                    trunc(SUM(ainvp_stktheo * ainvp_prix)) as Mont_Total,
-                    SUM(CASE WHEN ainvp_ecart > 0 THEN 1 ELSE 0 END) AS nbre_ref_ecarts_positif,
-                    SUM(CASE WHEN ainvp_ecart < 0 THEN 1 ELSE 0 END) AS nbre_ref_ecarts_negatifs,
-                    SUM(CASE WHEN ainvp_ecart > 0 THEN 1 ELSE 0 END) + SUM(CASE WHEN ainvp_ecart < 0 THEN 1 ELSE 0 END) AS total_nbre_ref_ecarts,
-                        ROUND(
-                            (SUM(CASE WHEN ainvp_ecart > 0 THEN 1 ELSE 0 END) +
-                            SUM(CASE WHEN ainvp_ecart < 0 THEN 1 ELSE 0 END)) 
-                            / COUNT(DISTINCT ainvp_refp) * 100
-                            ) as pourcentage_ref_avec_ecart,
-                    trunc(SUM(ainvp_ecart * ainvp_prix)) as montant_ecart,
-                    TRUNC(
-                        (SUM(ainvp_ecart * ainvp_prix) / SUM(ainvp_stktheo * ainvp_prix)
-                        ) * 100
-                        ) as pourcentage_ecart
-                    FROM art_invp WHERE  (ainvp_stktheo <> 0 or ( ainvp_ecart <> 0 ))
-                    and ainvp_numinv = '" . $numInvMax . "'
+        $lignes = $this->sqlLignesInventaire("AND i.ainvi_numinv = '" . $numInvMax . "'");
+        $statement = "SELECT
+                    COUNT(distinct refp) as nombre_ref,
+                    trunc(SUM(stktheo * prix)) as Mont_Total,
+                    SUM(CASE WHEN ecart > 0 THEN 1 ELSE 0 END) AS nbre_ref_ecarts_positif,
+                    SUM(CASE WHEN ecart < 0 THEN 1 ELSE 0 END) AS nbre_ref_ecarts_negatifs,
+                    SUM(CASE WHEN ecart <> 0 THEN 1 ELSE 0 END) AS total_nbre_ref_ecarts,
+                    ROUND(SUM(CASE WHEN ecart <> 0 THEN 1 ELSE 0 END) / COUNT(DISTINCT refp) * 100) as pourcentage_ref_avec_ecart,
+                    trunc(SUM(ecart * prix)) as montant_ecart,
+                    TRUNC(SUM(ecart * prix) / SUM(stktheo * prix) * 100) as pourcentage_ecart
+                    FROM ($lignes) l
+                    WHERE stktheo <> 0 or ecart <> 0
                     ";
-        // dump($statement);
         $result = $this->connect->executeQuery($statement);
         $data = $this->connect->fetchResults($result);
         $resultat = $this->convertirEnUtf8($data);
@@ -188,37 +155,38 @@ class InventaireModel extends Model
     }
     public function inventaireDetail($numInv)
     {
-        $statement = "SELECT    ainvp_datecpt as dateInv,  
-                                ainvp_soc as soc,
-                                 ainvp_succ as succ, 
-                                 ainvp_constp as cst, 
-                                 TRIM(ainvp_refp) as refp,
+        $lignes = $this->sqlLignesInventaire("AND i.ainvi_numinv = (select max(ainvi_numinv) from art_invi where ainvi_numinv_mait = '" . $numInv . "')");
+        $statement = "SELECT    l.datecpt as dateInv,  
+                                l.soc as soc,
+                                 l.succ as succ, 
+                                 l.constp as cst, 
+                                 TRIM(l.refp) as refp,
                                   TRIM(abse_desi) as desi ,
                                    TRIM(astp_casier) as casier,
-                                    round(ainvp_stktheo) as stock_theo, 
+                                    round(l.stktheo) as stock_theo, 
                         '' as qte_comptee, 
-                        round(ainvp_ecart) as ecart,
+                        round(l.ecart) as ecart,
                         		CASE
-                                WHEN ainvp_stktheo != 0 THEN
-                                     ROUND((ainvp_ecart / ainvp_stktheo) * 100 )|| '%' 
+                                WHEN l.stktheo != 0 THEN
+                                     ROUND((l.ecart / l.stktheo) * 100 )|| '%' 
                                 ELSE
                                 '100'
                                 END as pourcentage_nbr_ecart,
-                        ROUND(ainvp_prix) as PMP,
-                        ROUND(ainvp_prix * ainvp_stktheo)as montant_inventaire,
-                        ROUND(ainvp_prix * ainvp_ecart) as montant_ajuste,
+                        ROUND(l.prix) as PMP,
+                        ROUND(l.prix * l.stktheo)as montant_inventaire,
+                        ROUND(l.prix * l.ecart) as montant_ajuste,
                         CASE
-                        WHEN ROUND((ainvp_prix * ainvp_stktheo)) != 0 THEN
-                        ROUND( ( ainvp_prix * ainvp_ecart) / (ainvp_prix * ainvp_stktheo) * 100 ) || ' %'
+                        WHEN ROUND((l.prix * l.stktheo)) != 0 THEN
+                        ROUND( ( l.prix * l.ecart) / (l.prix * l.stktheo) * 100 ) || ' %'
                         ELSE
                         '100'
                         END  as pourcentage_ecart
-                        FROM art_invp
-                        INNER JOIN art_bse on abse_constp = ainvp_constp and abse_refp = ainvp_refp
-                        INNER JOIN art_stp on astp_constp = ainvp_constp and astp_refp = ainvp_refp and astp_soc = ainvp_soc and astp_succ = ainvp_succ
-                        WHERE ainvp_numinv = (select max(ainvi_numinv) from art_invi where ainvi_numinv_mait = '" . $numInv . "')
-                        and ainvp_ecart <> 0 --and astp_casier not in ('NP','@@@@','CASIER C')
+                        FROM ($lignes) l
+                        INNER JOIN art_bse on abse_constp = l.constp and abse_refp = l.refp
+                        INNER JOIN art_stp on astp_constp = l.constp and astp_refp = l.refp and astp_soc = l.soc and astp_succ = l.succ
+                        WHERE l.ecart <> 0 --and astp_casier not in ('NP','@@@@','CASIER C')
                         group by 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+                        order by 7, 5
                         ";
         //   dump($statement);
         $result = $this->connect->executeQuery($statement);
@@ -229,29 +197,29 @@ class InventaireModel extends Model
 
     public function sumInventaireDetail($numInv)
     {
+        $lignes = $this->sqlLignesInventaire("AND i.ainvi_numinv = (select max(ainvi_numinv) from art_invi where ainvi_numinv_mait = '" . $numInv . "')");
         $statement = "SELECT  
-                            SUM( round(ainvp_stktheo) ) as stock_theo,
-                            SUM(round(ainvp_ecart) ) as ecart,
+                            SUM( round(l.stktheo) ) as stock_theo,
+                            SUM(round(l.ecart) ) as ecart,
                             CASE
-                            WHEN SUM(ainvp_stktheo) != 0 THEN
-                                ROUND((SUM(ainvp_ecart) / SUM(ainvp_stktheo)) * 100) || '%'
+                            WHEN SUM(l.stktheo) != 0 THEN
+                                ROUND((SUM(l.ecart) / SUM(l.stktheo)) * 100) || '%'
                             ELSE
                                 '100'
                             END AS pourcentage_nbr_ecart,
-                           ROUND( SUM(ainvp_prix) )as PMP,
-                            ROUND( SUM(ainvp_prix * ainvp_stktheo) ) as montant_inventaire,
-                            ROUND( SUM(ainvp_prix * ainvp_ecart ) )  as montant_ecart,
+                           ROUND( SUM(l.prix) )as PMP,
+                            ROUND( SUM(l.prix * l.stktheo) ) as montant_inventaire,
+                            ROUND( SUM(l.prix * l.ecart ) )  as montant_ecart,
                             CASE
-                            WHEN ROUND(SUM(ainvp_prix * ainvp_stktheo)) != 0 THEN
-                                ROUND((SUM(ainvp_prix * ainvp_ecart) / SUM(ainvp_prix * ainvp_stktheo)) * 100) || ' %'
+                            WHEN ROUND(SUM(l.prix * l.stktheo)) != 0 THEN
+                                ROUND((SUM(l.prix * l.ecart) / SUM(l.prix * l.stktheo)) * 100) || ' %'
                             ELSE
                                 '100'
                             END AS pourcentage_ecart   
-                            FROM art_invp
-                            INNER JOIN art_bse on abse_constp = ainvp_constp and abse_refp = ainvp_refp
-                            INNER JOIN art_stp on astp_constp = ainvp_constp and astp_refp = ainvp_refp
-                            WHERE ainvp_numinv = (select max(ainvi_numinv) from art_invi where ainvi_numinv_mait = '" . $numInv . "')
-                            AND  ainvp_ecart <> 0 AND astp_casier NOT IN ('NP','@@@@','CASIER C')
+                            FROM ($lignes) l
+                            INNER JOIN art_bse on abse_constp = l.constp and abse_refp = l.refp
+                            INNER JOIN art_stp on astp_constp = l.constp and astp_refp = l.refp
+                            WHERE l.ecart <> 0 AND astp_casier NOT IN ('NP','@@@@','CASIER C')
 
                      
         ";
@@ -276,15 +244,15 @@ class InventaireModel extends Model
 
     public function qteCompte($numInv, $nb_sequence, $refp)
     {
-        $statement = " SELECT ROUND((ainvp_stktheo + ainvp_ecart)) as qte_comptee
-                        FROM art_invp
-                        INNER JOIN art_bse on abse_constp = ainvp_constp 
-                        and abse_refp = ainvp_refp
-                        INNER JOIN art_stp on astp_constp = ainvp_constp 
-                        and astp_refp = ainvp_refp
-                        WHERE ainvp_numinv = (select ainvi_numinv from art_invi where ainvi_numinv_mait = '" . $numInv . "' and ainvi_sequence = '" . $nb_sequence . "')
-                        and ainvp_refp ='" . $refp . "'
-                        and ainvp_ecart <> 0 and astp_casier not in ('NP','@@@@','CASIER C')
+        $lignes = $this->sqlLignesInventaire("AND i.ainvi_numinv = (select ainvi_numinv from art_invi where ainvi_numinv_mait = '" . $numInv . "' and ainvi_sequence = '" . $nb_sequence . "')");
+        $statement = " SELECT ROUND((l.stktheo + l.ecart)) as qte_comptee
+                        FROM ($lignes) l
+                        INNER JOIN art_bse on abse_constp = l.constp 
+                        and abse_refp = l.refp
+                        INNER JOIN art_stp on astp_constp = l.constp 
+                        and astp_refp = l.refp
+                        WHERE l.refp ='" . $refp . "'
+                        and l.ecart <> 0 and astp_casier not in ('NP','@@@@','CASIER C')
         ";
         $result = $this->connect->executeQuery($statement);
         //  dump($statement);
@@ -295,37 +263,36 @@ class InventaireModel extends Model
     public function bordereauListe($numInv, $criteria)
     {
         if ($criteria['choix'] == 'ECART') {
-            $ecart = "AND AINVP_ECART <> 0";
+            $ecart = "AND l.ecart <> 0";
         } else {
             $ecart = "";
         }
-        $statement = " SELECT   ainvp_numinv as numInv,
-                                ainvp_nbordereau as numBordereau ,
-                               ainvp_nligne as ligne,
+        $lignes = $this->sqlLignesInventaire("AND i.ainvi_soc = 'HF' AND i.ainvi_numinv = ( select  max(ainvi_numinv) from art_invi  where ainvi_numinv_mait = '" . $numInv . "')");
+        $statement = " SELECT   l.numinv as numInv,
+                                l.nbordereau as numBordereau ,
+                               l.nligne as ligne,
                                 (select astp_casier 
                                 from art_stp
-                                 WHERE astp_soc = ainvp_soc 
-                                 AND astp_succ = ainvp_succ 
-                                 AND astp_constp = ainvp_constp 
-                                 AND astp_refp = ainvp_refp) as casier ,
-	                            ainvp_constp as cst, 
-                                TRIM(ainvp_refp) as refp,
+                                 WHERE astp_soc = l.soc 
+                                 AND astp_succ = l.succ 
+                                 AND astp_constp = l.constp 
+                                 AND astp_refp = l.refp) as casier ,
+	                            l.constp as cst, 
+                                TRIM(l.refp) as refp,
                                 TRIM((select abse_desi 
                                 from art_bse 
-                                WHERE abse_constp = ainvp_constp 
-                                AND abse_refp = ainvp_refp)) as descrip,
-                                ROUND(ainvp_stktheo) as qte_theo,
+                                WHERE abse_constp = l.constp 
+                                AND abse_refp = l.refp)) as descrip,
+                                ROUND(l.stktheo) as qte_theo,
 	                            ROUND((select astp_reserv 
                                 from art_stp 
-                                WHERE astp_soc = ainvp_soc 
-                                AND astp_succ = ainvp_succ 
-                                AND astp_constp = ainvp_constp
-                                AND astp_refp = ainvp_refp)) as qte_alloue,
-	                            ainvp_date as dateinv
-                        from art_invp
-	                    WHERE ainvp_soc = 'HF'  
-	                    AND ainvp_numinv = ( select  max(ainvi_numinv) from art_invi  where ainvi_numinv_mait = '" . $numInv . "')
-	                    AND ainvp_nbordereau > 0
+                                WHERE astp_soc = l.soc 
+                                AND astp_succ = l.succ 
+                                AND astp_constp = l.constp
+                                AND astp_refp = l.refp)) as qte_alloue,
+	                            l.date_ligne as dateinv
+                        FROM ($lignes) l
+	                    WHERE l.nbordereau > 0
                         $ecart
                     	order by 2,3
                     ";
@@ -336,7 +303,7 @@ class InventaireModel extends Model
         return $resultat;
     }
 
-    public function recuperationListeInventaireDispo(array $criteria)
+    public function recuperationListeInventaireDispo(array $criteria, string $codeSociete)
     {
         $agence = $this->agenceArray($criteria);
         $dateDebut = $this->dateDebutArray($criteria);
@@ -344,6 +311,7 @@ class InventaireModel extends Model
         $statement = " SELECT  ainvi_numinv as ainvi_numinv, 
                             ainvi_comment as ainvi_comment
                        FROM art_invi
+                       WHERE ainvi_soc = '$codeSociete'
                         $agence
                         $dateDebut
                         $dateFin
@@ -362,192 +330,62 @@ class InventaireModel extends Model
             }, $dataUtf8);
     }
 
-    public function ligneInventaire($criteria)
+    /**
+     * Lignes d'inventaire (art_invp ou art_invs selon ainvi_typinv, cf. sqlLignesInventaire).
+     * Les comptages 1/2/3 sont les séquences rattachées au même inventaire maître.
+     */
+    public function ligneInventaire($criteria, string $codeSociete)
     {
         $inventDispo = $this->invenatireDispoligne($criteria);
+        $lignes = $this->sqlLignesInventaire("AND i.ainvi_soc = '$codeSociete' $inventDispo");
 
-        $statement = "SELECT ainvi_numinv_mait as numinv, 
-decode(ainvp_ctrlok ,0,'Non','Oui') as saisie_comptage,
-ainvi_date as date ,
- (select max(ainvi_sequence) from art_invi maxi where maxi.ainvi_numinv_mait = ainvp_numinv) as nbr_comptage,
-ROUND(ainvp_nbordereau) as nb_bordereau, 
-ROUND(ainvp_nligne) as ligne, 
-ainvp_constp as cst, 
-trim(ainvp_refp) as ref,
-trim((select abse_desi from art_bse where abse_constp = ainvp_constp and abse_refp = ainvp_refp)) as desi,
-trim((select astp_casier from art_stp where astp_soc = ainvp_soc and astp_succ = ainvp_succ and astp_constp = ainvp_constp and astp_refp = ainvp_refp)) as casier,
-ROUND(ainvp_stktheo) as tsk,
-ainvp_prix as prix,
-ainvp_stktheo*ainvp_prix as Valeur_Stock,
-ROUND((ainvp_stktheo + ainvp_ecart)) as comptage1,
-----ecart1
-  round((ainvp_stktheo + ainvp_ecart)) - ROUND(ainvp_stktheo) as ecart1,
---
-ROUND((
-select (cpt2.ainvp_stktheo + cpt2.ainvp_ecart)
-from art_invp cpt2, art_invi inv2
-where cpt2.ainvp_numinv = inv2.ainvi_numinv and inv2.ainvi_sequence = 2
-and inv2.ainvi_numinv_mait = cpt.ainvp_numinv
-and cpt2.ainvp_nbordereau = cpt.ainvp_nbordereau
-and cpt2.ainvp_nligne = cpt.ainvp_nligne and cpt2.ainvp_constp = cpt.ainvp_constp and cpt2.ainvp_refp = cpt.ainvp_refp
-)) as comptage2,
------ecart2
-
-case when 
-ROUND((
-
-
-select (cpt2.ainvp_stktheo + cpt2.ainvp_ecart)
-
-
-from art_invp cpt2, art_invi inv2
-
-
-where cpt2.ainvp_numinv = inv2.ainvi_numinv and inv2.ainvi_sequence = 2
-
-
-and inv2.ainvi_numinv_mait = cpt.ainvp_numinv
-
-
-and cpt2.ainvp_nbordereau = cpt.ainvp_nbordereau
-
-
-and cpt2.ainvp_nligne = cpt.ainvp_nligne and cpt2.ainvp_constp = cpt.ainvp_constp and cpt2.ainvp_refp = cpt.ainvp_refp
-
-
-)) > 0 then 
-ROUND((
-
-
-select (cpt2.ainvp_stktheo + cpt2.ainvp_ecart)
-
-
-from art_invp cpt2, art_invi inv2
-
-
-where cpt2.ainvp_numinv = inv2.ainvi_numinv and inv2.ainvi_sequence = 2
-
-
-and inv2.ainvi_numinv_mait = cpt.ainvp_numinv
-
-
-and cpt2.ainvp_nbordereau = cpt.ainvp_nbordereau
-
-
-and cpt2.ainvp_nligne = cpt.ainvp_nligne and cpt2.ainvp_constp = cpt.ainvp_constp and cpt2.ainvp_refp = cpt.ainvp_refp
-
-
-)) - ROUND(ainvp_stktheo)
-end as ecart2,
----
-ROUND((
-select (cpt3.ainvp_stktheo + cpt3.ainvp_ecart)
-from art_invp cpt3, art_invi inv3
-where cpt3.ainvp_numinv = inv3.ainvi_numinv and inv3.ainvi_sequence = 3
-and inv3.ainvi_numinv_mait = cpt.ainvp_numinv
-and cpt3.ainvp_nbordereau = cpt.ainvp_nbordereau
-and cpt3.ainvp_nligne = cpt.ainvp_nligne and cpt3.ainvp_constp = cpt.ainvp_constp and cpt3.ainvp_refp = cpt.ainvp_refp
-)) as comptage3,
-----ecart3
-case  when
-ROUND((
-
-
-select (cpt3.ainvp_stktheo + cpt3.ainvp_ecart)
-
-
-from art_invp cpt3, art_invi inv3
-
-
-where cpt3.ainvp_numinv = inv3.ainvi_numinv and inv3.ainvi_sequence = 3
-
-
-and inv3.ainvi_numinv_mait = cpt.ainvp_numinv
-
-
-and cpt3.ainvp_nbordereau = cpt.ainvp_nbordereau
-
-
-and cpt3.ainvp_nligne = cpt.ainvp_nligne and cpt3.ainvp_constp = cpt.ainvp_constp and cpt3.ainvp_refp = cpt.ainvp_refp
-
-
-)) > 0 then
-
-ROUND((
-
-
-select (cpt3.ainvp_stktheo + cpt3.ainvp_ecart)
-
-
-from art_invp cpt3, art_invi inv3
-
-
-where cpt3.ainvp_numinv = inv3.ainvi_numinv and inv3.ainvi_sequence = 3
-
-
-and inv3.ainvi_numinv_mait = cpt.ainvp_numinv
-
-
-and cpt3.ainvp_nbordereau = cpt.ainvp_nbordereau
-
-
-and cpt3.ainvp_nligne = cpt.ainvp_nligne and cpt3.ainvp_constp = cpt.ainvp_constp and cpt3.ainvp_refp = cpt.ainvp_refp
-
-
-)) - ROUND(ainvp_stktheo)
-end as ecart3,
-----
-CASE (select max(ainvi_sequence) from art_invi maxi where maxi.ainvi_numinv_mait = ainvp_numinv)
-when 1 then
-ROUND(cpt.ainvp_ecart)
-when 2 then
-(
-select ROUND((cpt2.ainvp_ecart))
-from art_invp cpt2, art_invi inv2
-where cpt2.ainvp_numinv = inv2.ainvi_numinv and inv2.ainvi_sequence = 2
-and inv2.ainvi_numinv_mait = cpt.ainvp_numinv
-and cpt2.ainvp_nbordereau = cpt.ainvp_nbordereau
-and cpt2.ainvp_nligne = cpt.ainvp_nligne and cpt2.ainvp_constp = cpt.ainvp_constp and cpt2.ainvp_refp = cpt.ainvp_refp
-)
-else
-(
-select ROUND((cpt3.ainvp_ecart))
-from art_invp cpt3, art_invi inv3
-where cpt3.ainvp_numinv = inv3.ainvi_numinv and inv3.ainvi_sequence = 3
-and inv3.ainvi_numinv_mait = cpt.ainvp_numinv
-and cpt3.ainvp_nbordereau = cpt.ainvp_nbordereau
-and cpt3.ainvp_nligne = cpt.ainvp_nligne and cpt3.ainvp_constp = cpt.ainvp_constp and cpt3.ainvp_refp = cpt.ainvp_refp
-)
-END as ecart,
-
-CASE (select max(ainvi_sequence) from art_invi maxi where maxi.ainvi_numinv_mait = ainvp_numinv)
-when 1 then
-cpt.ainvp_ecart
-when 2 then
-(
-select (cpt2.ainvp_ecart)
-from art_invp cpt2, art_invi inv2
-where cpt2.ainvp_numinv = inv2.ainvi_numinv and inv2.ainvi_sequence = 2
-and inv2.ainvi_numinv_mait = cpt.ainvp_numinv
-and cpt2.ainvp_nbordereau = cpt.ainvp_nbordereau
-and cpt2.ainvp_nligne = cpt.ainvp_nligne and cpt2.ainvp_constp = cpt.ainvp_constp and cpt2.ainvp_refp = cpt.ainvp_refp
-)
-else
-(
-select (cpt3.ainvp_ecart)
-from art_invp cpt3, art_invi inv3
-where cpt3.ainvp_numinv = inv3.ainvi_numinv and inv3.ainvi_sequence = 3
-and inv3.ainvi_numinv_mait = cpt.ainvp_numinv
-and cpt3.ainvp_nbordereau = cpt.ainvp_nbordereau
-and cpt3.ainvp_nligne = cpt.ainvp_nligne and cpt3.ainvp_constp = cpt.ainvp_constp and cpt3.ainvp_refp = cpt.ainvp_refp
-)
-END * ainvp_prix as Montant_Ecart
-
-from art_invp cpt, art_invi inv
-WHERE ainvp_nbordereau <> 0
-and (ainvp_numinv = ainvi_numinv_mait and ainvi_sequence = 1)
- $inventDispo
-order by ainvi_numinv_mait, ainvi_numinv,ainvp_nbordereau, ainvp_nligne";
+        $statement = "SELECT l.numinv                                                   as numinv,
+                decode(l.ctrlok, 0, 'Non', 'Oui')                                       as saisie_comptage,
+                l.date_inv                                                              as date,
+                l.nbr                                                                   as nbr_comptage,
+                ROUND(l.nbordereau)                                                     as nb_bordereau,
+                ROUND(l.nligne)                                                         as ligne,
+                l.constp                                                                as cst,
+                trim(l.refp)                                                            as ref,
+                trim((select abse_desi from art_bse
+                       where abse_constp = l.constp and abse_refp = l.refp))            as desi,
+                trim((select astp_casier from art_stp
+                       where astp_soc = l.soc and astp_succ = l.succ
+                         and astp_constp = l.constp and astp_refp = l.refp))            as casier,
+                ROUND(l.stktheo)                                                        as tsk,
+                l.prix                                                                  as prix,
+                l.stktheo * l.prix                                                      as Valeur_Stock,
+                ROUND(l.cpt1)                                                           as comptage1,
+                ROUND(l.cpt1) - ROUND(l.stktheo)                                        as ecart1,
+                ROUND(l.cpt2)                                                           as comptage2,
+                case when ROUND(l.cpt2) > 0 then ROUND(l.cpt2) - ROUND(l.stktheo) end   as ecart2,
+                ROUND(l.cpt3)                                                           as comptage3,
+                case when ROUND(l.cpt3) > 0 then ROUND(l.cpt3) - ROUND(l.stktheo) end   as ecart3,
+                ROUND(case l.nbr when 1 then l.ecart1 when 2 then l.ecart2 else l.ecart3 end)          as ecart,
+                case l.nbr when 1 then l.ecart1 when 2 then l.ecart2 else l.ecart3 end * l.prix        as Montant_Ecart
+            FROM (
+                SELECT d.mait as numinv, d.nbordereau, d.nligne, d.constp, d.refp,
+                    max(case when d.seq = 1 then d.date_inv end)                as date_inv,
+                    max(case when d.seq = 1 then d.soc end)                     as soc,
+                    max(case when d.seq = 1 then d.succ end)                    as succ,
+                    max(case when d.seq = 1 then d.ctrlok end)                  as ctrlok,
+                    max(case when d.seq = 1 then d.stktheo end)                 as stktheo,
+                    max(case when d.seq = 1 then d.prix end)                    as prix,
+                    max(case when d.seq = 1 then d.stktheo + d.ecart end)       as cpt1,
+                    max(case when d.seq = 2 then d.stktheo + d.ecart end)       as cpt2,
+                    max(case when d.seq = 3 then d.stktheo + d.ecart end)       as cpt3,
+                    max(case when d.seq = 1 then d.ecart end)                   as ecart1,
+                    max(case when d.seq = 2 then d.ecart end)                   as ecart2,
+                    max(case when d.seq = 3 then d.ecart end)                   as ecart3,
+                    (select max(m.ainvi_sequence) from art_invi m
+                      where m.ainvi_soc = '$codeSociete' and m.ainvi_numinv_mait = d.mait) as nbr
+                FROM ($lignes) d
+                WHERE d.nbordereau <> 0
+                GROUP BY d.mait, d.nbordereau, d.nligne, d.constp, d.refp
+                HAVING max(case when d.seq = 1 then 1 else 0 end) = 1
+            ) l
+            ORDER BY l.numinv, l.nbordereau, l.nligne
+        ";
 
         $result = $this->connect->executeQuery($statement);
         $data = $this->connect->fetchResults($result);

@@ -19,15 +19,15 @@ class GenerationPDFController extends Controller
     }
 
     /**
-     * @Route(path="/da-avec-dit/{numeroDemandeAppro}", name="generation_pdf_da_avec_dit")
+     * @Route(path="/da-avec-dit/{numeroDemandeAppro}", name="admin_generation_pdf_da_avec_dit")
      */
-    public function genererPdfDa(string $numeroDemandeAppro)
+    public function genererPdfDaAvecDit(string $numeroDemandeAppro)
     {
         $this->daSoumissionValidationService->creationPDFAvecDit($numeroDemandeAppro);
     }
 
     /**
-     * @Route(path="/da-direct/{numeroDemandeAppro}", name="generation_pdf_da_direct")
+     * @Route(path="/da-direct/{numeroDemandeAppro}", name="admin_generation_pdf_da_direct")
      */
     public function genererPdfDaDirect(string $numeroDemandeAppro)
     {

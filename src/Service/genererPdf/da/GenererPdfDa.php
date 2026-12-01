@@ -205,7 +205,7 @@ abstract class GenererPdfDa extends GeneratePdf
     {
         if (empty($observations)) return;
 
-        $appro = ['marie', 'Vania', 'stg.tahina', 'narindra.veloniaina', 'hobimalala'];
+        $appro = ['marie', 'vania', 'stg.tahina', 'narindra.veloniaina', 'hobimalala'];
 
         $w_total = $pdf->GetPageWidth();  // Largeur totale du PDF
         $margins = $pdf->GetMargins();    // Tableau des marges (left, top, right)
@@ -220,6 +220,7 @@ abstract class GenererPdfDa extends GeneratePdf
         foreach ($observations as $obs) {
             $user    = $obs->getUtilisateur();
             $message = str_replace('<br>', "\n", trim($obs->getObservation()));
+            if (trim($message) === '') continue;
             $date    = $obs->getDateCreation()->format('d/m/Y H:i');
             $isAppro = in_array($user, $appro);
 
@@ -236,69 +237,78 @@ abstract class GenererPdfDa extends GeneratePdf
             // position X selon côté
             $x = $isAppro ? $w_total - $margins['right'] - $bubbleWidth : $margins['left'];
 
-            // Si premier message d'un groupe, afficher Nom
-            if ($previousUser !== $user) {
-                $pdf->SetFont('helvetica', 'B', 9);
-                $pdf->SetTextColor(0, 0, 0);
+            // Hauteur d'un bloc = bulle (texte + padding 4) + espace sous la bulle (3)
+            $pdf->SetFont('helvetica', '', 10);
+            $contentWidth = $bubbleWidth - 6;
+            $blockHeight  = fn(string $text) => $pdf->getStringHeight($contentWidth, $text) + 4 + 3;
+
+            // Message plus haut qu'une page vierge (nom 5 + date 4 inclus) : on le coupe
+            $maxPageHeight = $pdf->getPageHeight() - $pdf->getBreakMargin() - $margins['top'] - 9;
+            $parts = $blockHeight($message) > $maxPageHeight
+                ? $this->splitTextToFit($pdf, $message, $contentWidth, $maxPageHeight - 7)
+                : [$message];
+
+            foreach ($parts as $part) {
+                $showName = $previousUser !== $user;
+
+                // Le bloc (nom + date + bulle) doit tenir en entier, sinon nouvelle page avec nom répété
+                if ($this->exceedsPage($pdf, ($showName ? 5 : 0) + 4 + $blockHeight($part))) {
+                    $pdf->AddPage();
+                    $showName = true;
+                }
+
+                if ($showName) {
+                    $pdf->SetFont('helvetica', 'B', 9);
+                    $pdf->SetTextColor(0, 0, 0);
+                    $pdf->SetXY($x, $pdf->GetY());
+                    $pdf->Cell($bubbleWidth, 5, $user, 0, 1, $align, false);
+                }
+
+                // Afficher la date au-dessus de chaque message
+                $pdf->SetFont('helvetica', '', 8);
+                $pdf->SetTextColor(100, 100, 100);
                 $pdf->SetXY($x, $pdf->GetY());
-                $pdf->Cell($bubbleWidth, 5, $user, 0, 1, $align, false);
+                $pdf->Cell($bubbleWidth, 4, $date, 0, 1, $align, false);
+
+                $this->drawMessageBubble($pdf, $part, $fillColor, $x, $bubbleWidth, $isAppro, $borderRadius, $margins);
+
+                $previousUser = $user;
             }
-
-            // Afficher la date au-dessus de chaque message
-            $pdf->SetFont('helvetica', '', 8);
-            $pdf->SetTextColor(100, 100, 100);
-            $pdf->SetXY($x, $pdf->GetY());
-            $pdf->Cell($bubbleWidth, 4, $date, 0, 1, $align, false);
-
-            // Message avec bulle + ombre + coupure automatique
-            $this->drawMessageBubble($pdf, $message, $fillColor, $x, $bubbleWidth, $isAppro, $borderRadius, $margins);
-
-            $previousUser = $user;
         }
     }
 
+    /** Vrai si $neededHeight dépasse l'espace restant avant le saut de page automatique */
+    protected function exceedsPage(TCPDF $pdf, float $neededHeight): bool
+    {
+        $pageBreakTrigger = $pdf->getPageHeight() - $pdf->getBreakMargin();
+        return $pdf->GetY() + $neededHeight > $pageBreakTrigger;
+    }
+
     /**
-     * Dessine une bulle avec texte (gauche ou droite)
-     * Gère automatiquement le saut de page si le message déborde.
+     * Dessine une bulle avec texte (gauche ou droite).
+     * Le saut de page est géré par l'appelant (renderChatMessages).
      */
     protected function drawMessageBubble(TCPDF $pdf, string $message, array $fillColor, float $x, float $bubbleWidth, bool $isAppro, int $borderRadius, array $margins): void
     {
-        $availableHeight = $pdf->getPageHeight() - $margins['bottom'] - $pdf->GetY();
         $pdf->SetFont('helvetica', '', 10);
         $pdf->SetTextColor(0, 0, 0);
 
-        // Mesure la hauteur du texte complet
-        $fullHeight = $pdf->getStringHeight($bubbleWidth - 6, $message);
+        $msgHeight = $pdf->getStringHeight($bubbleWidth - 6, $message);
+        $yBubble = $pdf->GetY();
 
-        // Découpage si dépassement
-        $textParts = ($fullHeight > $availableHeight)
-            ? $this->splitTextToFit($pdf, $message, $bubbleWidth - 6, $availableHeight - 6)
-            : [$message];
+        // ---- Ombre douce ----
+        $pdf->SetFillColor(...array_map(fn($c) => round($c * 0.8), $fillColor)); // atténuation de la couleur
+        $pdf->RoundedRect($x + ($isAppro ? 4.625 : 0.625), $yBubble + 0.625, $bubbleWidth - 4, $msgHeight + 4, $borderRadius, '1111', 'F');
 
-        foreach ($textParts as $index => $part) {
-            $msgHeight = $pdf->getStringHeight($bubbleWidth - 6, $part);
-            $yBubble = $pdf->GetY();
+        // ---- Bulle principale ----
+        $pdf->SetFillColor(...$fillColor);
+        $pdf->RoundedRect($x + ($isAppro ? 4 : 0), $yBubble, $bubbleWidth - 4, $msgHeight + 4, $borderRadius, '1111', 'F');
 
-            // ---- Ombre douce ----
-            $pdf->SetFillColor(...array_map(fn($c) => round($c * 0.8), $fillColor)); // atténuation de la couleur
-            $pdf->RoundedRect($x + ($isAppro ? 4.625 : 0.625), $yBubble + 0.625, $bubbleWidth - 4, $msgHeight + 4, $borderRadius, '1111', 'F');
+        // ---- Texte ----
+        $pdf->SetXY($x + ($isAppro ? 6 : 3), $yBubble + 2);
+        $pdf->MultiCell($bubbleWidth - 6, 0, $message, 0, 'L', false, 1);
 
-            // ---- Bulle principale ----
-            $pdf->SetFillColor(...$fillColor);
-            $pdf->RoundedRect($x + ($isAppro ? 4 : 0), $yBubble, $bubbleWidth - 4, $msgHeight + 4, $borderRadius, '1111', 'F');
-
-            // ---- Texte ----
-            $pdf->SetXY($x + ($isAppro ? 6 : 3), $yBubble + 2);
-            $pdf->MultiCell($bubbleWidth - 6, 0, $part, 0, 'L', false, 1);
-
-            $pdf->Ln(3);
-
-            // Si le texte est scindé, on passe à la page suivante
-            if ($index < count($textParts) - 1) {
-                $pdf->AddPage();
-                $pdf->Ln(2);
-            }
-        }
+        $pdf->Ln(3);
     }
 
     /**
@@ -313,22 +323,21 @@ abstract class GenererPdfDa extends GeneratePdf
     {
         $pdf->SetFont('helvetica', '', 10);
 
-        // Normaliser les retours à la ligne en espaces simples pour le découpage en mots,
-        // ensuite on recompose avec des espaces simples.
-        $normalized = preg_replace("/\s+/u", ' ', trim($text));
-        if ($normalized === '') {
+        // Découpage en mots en conservant le séparateur (espace ou \n) à la fin de chaque mot,
+        // pour ne pas perdre les retours à la ligne.
+        $words = preg_split('/(?<=[ \n])/u', trim($text), -1, PREG_SPLIT_NO_EMPTY);
+        if (!$words) {
             return [''];
         }
 
-        $words = explode(' ', $normalized);
         $parts = [];
         $current = '';
 
-        foreach ($words as $i => $word) {
-            $test = $current === '' ? $word : ($current . ' ' . $word);
+        foreach ($words as $word) {
+            $test = $current . $word;
 
             // mesurer la hauteur si on ajoute ce mot
-            $height = $pdf->getStringHeight($width, $test);
+            $height = $pdf->getStringHeight($width, rtrim($test));
 
             if ($height <= $maxHeight) {
                 // on peut ajouter le mot à la partie courante
@@ -341,7 +350,7 @@ abstract class GenererPdfDa extends GeneratePdf
                     // pour éviter boucle infinie, on met le mot seul dans une part (même si il dépasse)
                     $parts[] = $word;
                 } else {
-                    $parts[] = $current;
+                    $parts[] = rtrim($current);
                     // on démarre une nouvelle partie avec le mot actuel
                     $current = $word;
                 }
@@ -350,7 +359,7 @@ abstract class GenererPdfDa extends GeneratePdf
 
         // pousser la dernière partie si non vide
         if ($current !== '') {
-            $parts[] = $current;
+            $parts[] = rtrim($current);
         }
 
         // cas limite : si aucune part (texte vide), renvoyer tableau avec chaîne vide
