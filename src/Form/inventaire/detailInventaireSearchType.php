@@ -9,6 +9,7 @@ use App\Controller\Traits\Transformation;
 use App\Model\inventaire\InventaireModel;
 use DateTime;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Form\Extension\Core\Type\DateType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
@@ -27,9 +28,9 @@ class detailInventaireSearchType extends AbstractType
         // $this->dateDebut->modify('first day of this month');
     }
 
-    public function listeInventaireDispo(array $criteria): array
+    public function listeInventaireDispo(array $criteria, string $codeSociete): array
     {
-        $listeInventaireDispo = $this->InventaireModel->recuperationListeInventaireDispo($criteria);
+        $listeInventaireDispo = $this->InventaireModel->recuperationListeInventaireDispo($criteria, $codeSociete);
             $tab = [];
             foreach ($listeInventaireDispo as $keys => $listes) {
                 foreach ($listes as $key => $liste) {
@@ -79,7 +80,7 @@ class detailInventaireSearchType extends AbstractType
                                     'dateDebut'=> $options['data']->getDateDebut(),
                                     'dateFin'=>$options['data']->getDateFin()
                                 ];
-                                $listeInventaireDispo = $this->listeInventaireDispo($criteria);
+                                $listeInventaireDispo = $this->listeInventaireDispo($criteria, $options['code_societe']);
                                 $form->add('InventaireDispo', ChoiceType::class,[
                                     'label' =>'Inventaire Dispo',
                                     'multiple' => true,
@@ -89,7 +90,7 @@ class detailInventaireSearchType extends AbstractType
                                 ]);
                                 
             })
-            ->addEventListener(FormEvents::PRE_SUBMIT, function (FormEvent $event)  {
+            ->addEventListener(FormEvents::PRE_SUBMIT, function (FormEvent $event) use ($options) {
                 $form = $event->getForm();
                 $data = $event->getData();
 
@@ -100,7 +101,7 @@ class detailInventaireSearchType extends AbstractType
                     'dateFin'=>new DateTime($data['dateFin'])
                 ];
 
-                $listeInventaireDispo = $this->listeInventaireDispo($criteria);
+                $listeInventaireDispo = $this->listeInventaireDispo($criteria, $options['code_societe']);
 
                 $form->add('InventaireDispo', ChoiceType::class,[
                     'label' =>'Inventaire Dispo',
@@ -113,5 +114,10 @@ class detailInventaireSearchType extends AbstractType
                 
             })
             ;
+    }
+
+    public function configureOptions(OptionsResolver $resolver)
+    {
+        $resolver->setRequired('code_societe');
     }
 }
