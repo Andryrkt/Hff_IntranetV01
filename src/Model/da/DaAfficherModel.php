@@ -109,6 +109,40 @@ class DaAfficherModel extends Model
         return $results;
     }
 
+    /** 
+     * Réupère un cycle d'OR
+     * 
+     * @param string $numDa
+     * 
+     * @return array{numeroOr:string,statut:string,date:?\DateTimeInterface}
+     */
+    public function getORLifeCycleSteps(string $numDa): array
+    {
+        $sql = "SELECT TOP 1 
+            da.numero_or, 
+            da.statut_or, 
+            CAST(da.date_maj_statut_or AS DATE) as date_maj,
+            GREATEST(dodr.date_validation_finale_or, dodr.date_fin_validation_ca, dodr.date_fin_validation_dt, dodr.date_fin_validation_ci, dodr.date_fin_validation_fleet_m) AS date_validation_dw
+        FROM da_afficher da 
+            JOIN DW_Ordre_De_Reparation dodr ON da.numero_or = dodr.numero_or AND da.numero_version_or_maj_statut = dodr.numero_version
+            WHERE da.numero_demande_appro = '$numDa'
+            AND da.numero_or IS NOT NULL
+            AND da.numero_or <> ''
+            AND da.numero_version = (SELECT max(da2.numero_version) FROM da_afficher da2 WHERE da.numero_demande_appro=da2.numero_demande_appro)";
+
+        $row = $this->convertDataSqlServerToUTF8(odbc_fetch_array($this->connexion->query($sql)));
+
+        if (empty($row)) return [];
+
+        $date = $row["date_validation_dw"] ?? $row["date_maj"];
+
+        return [
+            "numeroOr" => $row["numero_or"],
+            "statut"   => $row["statut_or"],
+            "date"     => $date ? new \DateTime($date) : null,
+        ];
+    }
+
     /**
      * Récupère la date de validation (dernière version) d'une DA directe dans DW_DA_Direct.
      */
