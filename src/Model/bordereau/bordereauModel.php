@@ -9,8 +9,8 @@ class BordereauModel extends Model{
     use ConversionModel;
     use FormatageTrait;
     use LignesInventaireTrait;
-    public function bordereauListe($numInv){
-        $lignes = $this->sqlLignesInventaire("AND i.ainvi_soc = 'HF' AND i.ainvi_numinv = ( select  max(ainvi_numinv) from art_invi  where ainvi_numinv_mait = '".$numInv."')");
+    public function bordereauListe($numInv, string $codeSociete){
+        $lignes = $this->sqlLignesInventaire("AND i.ainvi_soc = '$codeSociete' AND i.ainvi_numinv = ( select  max(ainvi_numinv) from art_invi  where ainvi_soc = '$codeSociete' and ainvi_numinv_mait = '".$numInv."')");
         $statement = " SELECT   l.numinv as numInv,
                                 l.nbordereau as numBordereau ,
                                l.nligne as ligne,

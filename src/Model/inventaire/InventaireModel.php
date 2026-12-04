@@ -260,14 +260,14 @@ class InventaireModel extends Model
         $resultat = $this->convertirEnUtf8($data);
         return $resultat;
     }
-    public function bordereauListe($numInv, $criteria)
+    public function bordereauListe($numInv, $criteria, string $codeSociete)
     {
         if ($criteria['choix'] == 'ECART') {
             $ecart = "AND l.ecart <> 0";
         } else {
             $ecart = "";
         }
-        $lignes = $this->sqlLignesInventaire("AND i.ainvi_soc = 'HF' AND i.ainvi_numinv = ( select  max(ainvi_numinv) from art_invi  where ainvi_numinv_mait = '" . $numInv . "')");
+        $lignes = $this->sqlLignesInventaire("AND i.ainvi_soc = '$codeSociete' AND i.ainvi_numinv = ( select  max(ainvi_numinv) from art_invi  where ainvi_soc = '$codeSociete' and ainvi_numinv_mait = '" . $numInv . "')");
         $statement = " SELECT   l.numinv as numInv,
                                 l.nbordereau as numBordereau ,
                                l.nligne as ligne,
