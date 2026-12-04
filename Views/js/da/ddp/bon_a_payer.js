@@ -100,6 +100,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 response.error ||
                 response.message ||
                 "Une erreur est survenue lors de la transmission des demandes DDP/BAP.",
+            }).then(() => {
+              // une transmission partiellement faite peut avoir changé des statuts : les cases doivent refléter la base
+              window.location.reload();
             });
           }
           /** décocher les cases après traitement */
