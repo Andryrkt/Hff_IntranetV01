@@ -14,6 +14,7 @@ use App\Entity\da\DemandeAppro;
 use App\Model\da\DaAfficherModel;
 use App\Model\da\DaSoumissionFacBlModel;
 use App\Service\da\PermissionDaService;
+use App\Service\da\PermissionSuppressionLigneDaService;
 use App\Service\Admin\UrlIdCipher;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -156,7 +157,7 @@ class DaAfficherMapper
         $dto->niveauUrgence = $dto->daReapproMensuel ? $safeIconBan : $data->getNiveauUrgence();
 
         // Calculs de droits & URLs (Actions & URLs)
-        $this->computeRightsAndUrls($dto, $data, $safeIconBan, $estAdmin, $estAppro, $estAtelier, $slugRedirect);
+        $this->computeRightsAndUrls($dto, $data, $safeIconBan, $estAdmin, $estAppro, $estAtelier, $slugRedirect, $estCreateur);
 
         // HTML Attributes
         $dto->tdNumCdeAttributes = $this->prepareTdNumCdeAttributes($dto);
@@ -194,11 +195,13 @@ class DaAfficherMapper
         return $datasPrepared;
     }
 
-    private function computeRightsAndUrls(DaAfficherDto $dto, DaAfficher $item, Markup $safeIconBan,  bool $estAdmin, bool $estAppro, bool $estAtelier, string $slugRedirect): void
+    private function computeRightsAndUrls(DaAfficherDto $dto, DaAfficher $item, Markup $safeIconBan,  bool $estAdmin, bool $estAppro, bool $estAtelier, string $slugRedirect, bool $estCreateur = false): void
     {
         $dto->ajouterDA = $dto->daViaOR && ($estAtelier || $estAdmin);
-        $statutDASupprimable = [StatutDaConstant::STATUT_SOUMIS_APPRO, StatutDaConstant::STATUT_SOUMIS_ATE, StatutDaConstant::STATUT_AUTORISER_EMETTEUR, StatutDaConstant::STATUT_VALIDE];
-        $dto->supprimable = in_array($dto->statutDal, $statutDASupprimable) && ($dto->daViaOR || $dto->daDirect);
+        $dto->supprimable = (new PermissionSuppressionLigneDaService())->peutSupprimerLigne(
+            $item,
+            PermissionSuppressionLigneDaService::roles($estAdmin, $estAppro, $estAtelier, $estCreateur)
+        );
         $dto->demandeDevis = ($estAppro || $estAdmin) && $dto->statutDal === StatutDaConstant::STATUT_SOUMIS_APPRO && ($dto->daViaOR || $dto->daDirect);
         $dto->centrale = (!$dto->daViaOR) ? $item->getDesiCentrale() : $safeIconBan;
         $dto->statutValide = $item->getStatutDal() === StatutDaConstant::STATUT_VALIDE;
