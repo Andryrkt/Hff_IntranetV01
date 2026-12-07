@@ -9,6 +9,8 @@ use App\Model\da\DaAfficherModel;
 use App\Form\da\DaObservationType;
 use App\Service\Admin\UrlIdCipher;
 use App\Service\da\DaDetailService;
+use App\Service\da\PermissionSuppressionLigneDaService;
+use App\Entity\da\DaAfficher;
 use App\Service\da\DaTimelineService;
 use App\Service\da\DocRattacheService;
 use App\Constants\da\StatutDaConstant;
@@ -73,7 +75,13 @@ class DaDetailDirectController extends Controller
 		$statutEtAction = (new DaAfficherModel)->getStatutEtActionAffichage($demandeAppro->getNumeroDemandeAppro(), "{$demandeAppro->getAgenceServiceEmetteur()} — {$demandeAppro->getDemandeur()}");
 		$statutDa = $statutEtAction['statutDa'] ?? "";
 
-		$demandeApproLPrepared = $this->daDetailService->prepareDataForDisplayDetail($demandeAppro->getDAL(), $statutDa);
+		$demandeApproLPrepared = $this->daDetailService->prepareDataForDisplayDetail(
+			$demandeAppro->getDAL(),
+			(new PermissionSuppressionLigneDaService())->verificateurParNumeroLigne(
+				$this->getEntityManager()->getRepository(DaAfficher::class)->getLastDaAfficher($demandeAppro->getNumeroDemandeAppro()),
+				PermissionSuppressionLigneDaService::roles($this->estAdmin(), $this->estAppro(), $this->estAtelier(), $this->estCreateurDaDirecte())
+			)
+		);
 
 		$fichiers = $this->docRattacheService->getAllAttachedFiles($demandeAppro);
 		$timeLineData = $this->daTimelineService->getTimelineData($demandeAppro);

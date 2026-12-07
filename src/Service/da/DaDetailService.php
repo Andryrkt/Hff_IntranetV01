@@ -57,12 +57,11 @@ class DaDetailService
      * Prépare les lignes DAL pour l'affichage Twig (détail).
      *
      * @param iterable $dals                lignes demande appro (DemandeApproL)
-     * @param string   $statutDal           statut de la demande appro
+     * @param callable $supprimable         fn(numeroLigne): bool — l'utilisateur peut-il supprimer cette ligne
      */
-    public function prepareDataForDisplayDetail(iterable $dals, string $statutDal): array
+    public function prepareDataForDisplayDetail(iterable $dals, callable $supprimable): array
     {
         $datasPrepared = [];
-        $supprimable = in_array($statutDal, [StatutDaConstant::STATUT_SOUMIS_APPRO, StatutDaConstant::STATUT_SOUMIS_ATE, StatutDaConstant::STATUT_VALIDE]);
 
         foreach ($dals as $dal) {
             $datasPrepared[] = [
@@ -80,7 +79,7 @@ class DaDetailService
                 "numeroDemandeAppro" => $dal->getNumeroDemandeAppro(),
                 "demandeApproLR"     => $dal->getDemandeApproLR(),
                 "estFicheTechnique"  => $dal->getEstFicheTechnique(),
-                "supprimable"        => $supprimable,
+                "supprimable"        => $supprimable($dal->getNumeroLigne()),
                 "numeroLigne"        => $dal->getNumeroLigne(),
             ];
         }
