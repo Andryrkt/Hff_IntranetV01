@@ -567,7 +567,7 @@ class InventaireController extends Controller
     public function recupDataBordereau($numInv, $criteria)
     {
         $data = [];
-        $listBordereau = $this->inventaireModel->bordereauListe($numInv, $criteria);
+        $listBordereau = $this->inventaireModel->bordereauListe($numInv, $criteria, $this->getSecurityService()->getCodeSocieteUser());
         if (!empty($listBordereau)) {
             for ($i = 0; $i < count($listBordereau); $i++) {
                 $data[] = [

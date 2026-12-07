@@ -43,7 +43,7 @@ class DaTimelineService
         [$timelineDa, $estTerminee] = $this->buildTimelineDA($allDatas, $numeroDa, $daTypeId, $demandeur, $agenceServiceEmetteur);
         $lastDataDA = end($timelineDa);
         $isDaViaOR = $daTypeId === DemandeAppro::TYPE_DA_AVEC_DIT;
-        [$numeroOr, $timelineOR] = $isDaViaOR ? $this->buildTimelineOR($allDatas, $lastDataDA) : ["", []];
+        [$numeroOr, $timelineOR] = $isDaViaOR ? $this->buildTimelineOR($numeroDa, $lastDataDA) : ["", []];
         $lastDataOR = empty($timelineOR) ? $lastDataDA : end($timelineOR);
         $timelineBc = $this->buildTimelineBC($numeroDa, $lastDataOR, $daTypeId);
         $timelineDdp = $this->buildTimelineDDP($numeroDa);
@@ -164,33 +164,16 @@ class DaTimelineService
     }
 
     /**
-     * @param array<int,array{statutDal:string,dateCreation:\DateTime,dateDemande:\DateTime,numeroOr:string|null,statutOr:string|null,dateMajStatutOr:\DateTime|null}> $allDatas
+     * @param string $numeroDa
      * @param array{statut:string,dotClass:string,date:string,nbrJours:string} $lastDataDA
      * 
      * @return array{string,array<int,array{statut:string,dotClass:string,date:string,nbrJours:string}>}
      */
-    private function buildTimelineOR(array $allDatas, array $lastDataDA): array
+    private function buildTimelineOR(string $numeroDa, array $lastDataDA): array
     {
-        $numeroOr = "";
-        $etapeOr  = null;
+        $etapeOr  = $this->daAfficherModel->getORLifeCycleSteps($numeroDa);
 
-        foreach ($allDatas as $data) {
-            $numeroOr     = $data['numeroOr'];
-            $statutOr     = $data['statutOr'];
-            $dateStatutOr = $data['dateMajStatutOr'];
-
-            if ($numeroOr !== null && $statutOr !== null && $dateStatutOr !== null) {
-                $etapeOr = [
-                    'statut'   => "OR - " . $statutOr,
-                    'dotClass' => StatutOrConstant::getCssClassOr("OR - " . $statutOr),
-                    'date'     => $dateStatutOr,
-                ];
-
-                break;
-            }
-        }
-
-        if ($etapeOr === null) return ["", []];
+        if (empty($etapeOr)) return ["", []];
 
         $etapes = [
             [
@@ -198,10 +181,14 @@ class DaTimelineService
                 'dotClass' => $lastDataDA['dotClass'],
                 'date'     => \DateTime::createFromFormat('d/m/Y', $lastDataDA['date'])->setTime(0, 0, 0),
             ],
-            $etapeOr
+            [
+                'statut'   => "OR - " . $etapeOr['statut'],
+                'dotClass' => StatutOrConstant::getCssClassOr("OR - " . $etapeOr['statut']),
+                'date'     => $etapeOr['date'],
+            ]
         ];
 
-        return [$numeroOr, $this->construireEtapesAvecDurees($etapes, true)];
+        return [$etapeOr["numeroOr"], $this->construireEtapesAvecDurees($etapes, true)];
     }
 
     /**

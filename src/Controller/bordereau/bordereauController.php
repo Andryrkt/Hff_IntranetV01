@@ -80,7 +80,7 @@ class bordereauController extends Controller
     public function recupData($criteria)
     {
         $data = [];
-        $listBordereau = $this->bordereauModel->bordereauListe($criteria);
+        $listBordereau = $this->bordereauModel->bordereauListe($criteria, $this->getSecurityService()->getCodeSocieteUser());
         if (!empty($listBordereau)) {
             for ($i = 0; $i < count($listBordereau); $i++) {
                 $data[] = [
