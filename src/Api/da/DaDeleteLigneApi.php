@@ -5,6 +5,8 @@ namespace App\Api\da;
 use App\Controller\Controller;
 use App\Entity\da\DemandeApproL;
 use App\Entity\da\DemandeApproLR;
+use App\Entity\da\DaAfficher;
+use App\Service\da\PermissionSuppressionLigneDaService;
 use App\Service\da\DaAfficherService;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Annotation\Route;
@@ -33,6 +35,20 @@ class DaDeleteLigneApi extends Controller
         $criteres = ['numeroDemandeAppro' => $numDa, 'numeroLigne' => $ligne];
 
         $demandeApproLs = $em->getRepository(DemandeApproL::class)->findBy($criteres);
+
+        // restriction : rôle / type / statuts DA, OR, CDE lus dans da_afficher (dernière version)
+        $roles = PermissionSuppressionLigneDaService::roles($this->estAdmin(), $this->estAppro(), $this->estAtelier(), $this->estCreateurDaDirecte());
+        $peutSupprimer = (new PermissionSuppressionLigneDaService())->verificateurParNumeroLigne(
+            $em->getRepository(DaAfficher::class)->getLastDaAfficher($numDa),
+            $roles
+        );
+        if ($demandeApproLs && !$peutSupprimer($ligne)) {
+            return new JsonResponse([
+                'status'  => 'error',
+                'title'   => 'Suppression non autorisée',
+                'message' => "Vous n'êtes pas autorisé à supprimer une ligne de cette DA (statut ou droits insuffisants).",
+            ], 403);
+        }
 
         // suivi étape par étape de la suppression (admin > historique > suivi des opérations)
         $suivi = SuiviOperationService::demarrer(SuiviOperationService::TYPE_DA_SUPPRESSION_LIGNE, $numDa);
