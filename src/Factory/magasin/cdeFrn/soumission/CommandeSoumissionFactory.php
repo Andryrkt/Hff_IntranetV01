@@ -9,8 +9,8 @@ use App\Dto\Magasin\cdeFrn\CommandeSoumissionDetailDTO;
 class CommandeSoumissionFactory
 {
     /**
-     * @param array<int,array{num_cde:string,date_cde:string,type_cde:string,num_frn:string,nom_frn:string,devise_code:string,devise_libelle:string,agence_lib:string,service_lib:string,cst:string,refp:string,desi:string,qte_cde:string,package_qty:string,prix_unit:string,montant:string,poids_total:string,av_bt:string,fms:string,vte_der_mois:string,nbr_vente:string,stock_dispo:string,stock_min:string,stock_max:string,npr:string}> $data
-     * @param array<string,array{cst:string,refp:string,lib:string,num_doc:string,num_cli:string,nom_cli:string,rmq:string,datepla:string}> $detailsData
+     * @param array<int,array{num_ligne:string,num_cde:string,date_cde:string,type_cde:string,num_frn:string,nom_frn:string,devise_code:string,devise_libelle:string,agence_lib:string,service_lib:string,cst:string,refp:string,desi:string,qte_cde:string,package_qty:string,prix_unit:string,montant:string,poids_total:string,av_bt:string,fms:string,vte_der_mois:string,nbr_vente:string,stock_dispo:string,stock_min:string,stock_max:string,npr:string}> $data
+     * @param array<string,array{ligne:string,cst:string,refp:string,lib:string,num_doc:string,num_cli:string,nom_cli:string,rmq:string,datepla:string}> $detailsData
      * @param string[] $allValidatedOR
      * @param string[] $allValidatedPO
      * @param string $email
@@ -90,8 +90,9 @@ class CommandeSoumissionFactory
     }
 
     /**
-     * @param array<int,array{num_cde:string,date_cde:string,type_cde:string,num_frn:string,nom_frn:string,agence_lib:string,service_lib:string,cst:string,refp:string,desi:string,qte_cde:string,package_qty:string,prix_unit:string,montant:string,poids_total:string,av_bt:string,fms:string,vte_der_mois:string,nbr_vente:string,stock_dispo:string,stock_min:string,stock_max:string,npr:string}> $data
-     * @param array<string,array{cst:string,refp:string,lib:string,num_doc:string,num_cli:string,nom_cli:string,rmq:string,datepla:string}> $detailsData
+     * @param CommandeSoumissionDTO $commandeSoumissionDTO
+     * @param array<int,array{num_ligne:string,num_cde:string,date_cde:string,type_cde:string,num_frn:string,nom_frn:string,agence_lib:string,service_lib:string,cst:string,refp:string,desi:string,qte_cde:string,package_qty:string,prix_unit:string,montant:string,poids_total:string,av_bt:string,fms:string,vte_der_mois:string,nbr_vente:string,stock_dispo:string,stock_min:string,stock_max:string,npr:string}> $data
+     * @param array<string,array{ligne:string,cst:string,refp:string,lib:string,num_doc:string,num_cli:string,nom_cli:string,rmq:string,datepla:string}> $detailsData
      * 
      * @return void
      */
@@ -104,8 +105,9 @@ class CommandeSoumissionFactory
         foreach ($data as $key => $ligne) {
             $dtoLigne = new CommandeSoumissionLigneDTO;
 
-            $cst  = trim($ligne['cst']);
-            $refp = trim($ligne['refp']);
+            $noLign = trim($ligne['num_ligne']);
+            $cst    = trim($ligne['cst']);
+            $refp   = trim($ligne['refp']);
 
             $dtoLigne->numLine        = $key + 1;
             $dtoLigne->const          = $cst;
@@ -126,7 +128,7 @@ class CommandeSoumissionFactory
             $dtoLigne->prixTotal      = (float) $ligne['montant'];
             $dtoLigne->poids          = (float) $ligne['poids_total'];
 
-            $dtoLigne->details        = $this->hydrateDetails($detailsData["$cst|$refp"] ?? []);
+            $dtoLigne->details        = $this->hydrateDetails($detailsData["$noLign|$cst|$refp"] ?? []);
 
             $lignes[]       = $dtoLigne;
             $poidsTotal    += $dtoLigne->poids;
