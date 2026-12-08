@@ -82,7 +82,8 @@ class CdeSoumissionModel extends Model
         $startDate = (new \DateTime('first day of -6 months'))->format("Ym");
         $endDate   = (new \DateTime('last day of last month'))->format("Ym");
 
-        $statement = "SELECT DISTINCT
+        $statement = "SELECT 
+            fcdl_ligne as num_ligne,
             fcde_numcde as num_cde,
             fcde_date AS date_cde,
             (
@@ -252,6 +253,7 @@ class CdeSoumissionModel extends Model
         $whereNegoce = implode(' OR ', $conditionsNegoce);
 
         $statement = "SELECT 
+            slor_noligncm     AS ligne,
             TRIM(slor_constp) AS cst, 
             TRIM(slor_refp)   AS refp,
             TRIM(seor_lib)    AS lib, 
@@ -312,7 +314,8 @@ class CdeSoumissionModel extends Model
 
         UNION
 
-        SELECT
+        SELECT 
+            nlig_noligncm     AS ligne,
             TRIM(nlig_constp) AS cst, 
             TRIM(nlig_refp)   AS refp,
             TRIM(nent_refcde) AS lib,
@@ -372,9 +375,10 @@ class CdeSoumissionModel extends Model
         $numerosOR      = [];
 
         foreach ($rows as $row) {
-            $cst  = trim($row['cst']);
-            $refp = trim($row['refp']);
-            $lignesParPiece["$cst|$refp"][] = $row;
+            $noLign = trim($row['ligne']);
+            $cst    = trim($row['cst']);
+            $refp   = trim($row['refp']);
+            $lignesParPiece["$noLign|$cst|$refp"][] = $row;
 
             if (trim($row['rmq']) === 'OR') $numerosOR[] = $row['num_doc'];
         }
