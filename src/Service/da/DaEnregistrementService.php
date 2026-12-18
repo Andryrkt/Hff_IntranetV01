@@ -9,6 +9,7 @@ use App\Entity\dit\DemandeIntervention;
 use App\Service\application\ApplicationService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Form\FormInterface;
+use App\Service\historiqueOperation\suivi\SuiviOperationService;
 
 /**
  * Orchestre l'enregistrement d'une DA à la création : lignes, n° DAP, persist, observation, DaAfficher, mail.
@@ -23,19 +24,22 @@ class DaEnregistrementService
     private DaObservationService $daObservationService;
     private DaAfficherService $daAfficherService;
     private EmailDaService $emailDaService;
+    private DaSoumissionValidationService $daSoumissionValidationService;
 
     public function __construct(
         EntityManagerInterface $em,
         DaCreationLigneService $daCreationLigneService,
         DaObservationService $daObservationService,
         DaAfficherService $daAfficherService,
-        EmailDaService $emailDaService
+        EmailDaService $emailDaService,
+        DaSoumissionValidationService $daSoumissionValidationService
     ) {
         $this->em = $em;
         $this->daCreationLigneService = $daCreationLigneService;
         $this->daObservationService = $daObservationService;
         $this->daAfficherService = $daAfficherService;
         $this->emailDaService = $emailDaService;
+        $this->daSoumissionValidationService = $daSoumissionValidationService;
     }
 
     /** DA avec DIT. */
@@ -74,6 +78,40 @@ class DaEnregistrementService
         if ($bouton === "soumissionAppro") $this->emailDaService->envoyerMailCreationDa($demandeAppro);
 
         return self::NOTIFICATION;
+    }
+
+    /** DA reappro ponctuel : enregistre les quantités puis déclenche la validation (PDF, DocuWare, soumission). */
+    public function enregistrerDaReapproPonctuel(DemandeAppro $demandeAppro): array
+    {
+        $numDa = $demandeAppro->getNumeroDemandeAppro();
+
+        SuiviOperationService::suivre('Enregistrement de la DA', function () use ($demandeAppro, $numDa) {
+            $this->daCreationLigneService->traiterLignesReappro($demandeAppro, $numDa, StatutDaConstant::STATUT_VALIDE);
+            $this->persisterDa($demandeAppro, $demandeAppro->getObservation(), $numDa, false);
+        });
+
+        SuiviOperationService::suivre('Mise à jour da_afficher', function () use ($numDa) {
+            $this->daAfficherService->ajouterDansTableAffichageParNumDa($numDa, true, StatutDaConstant::STATUT_DW_A_VALIDE);
+        });
+
+        SuiviOperationService::suivre('PDF de la DA', function () use ($demandeAppro, $numDa) {
+            $history = new DaConsumptionHistory();
+            $dateRange = $history->getLast13MonthsDateRange();
+            $monthsList = $history->getMonthsList($dateRange['start'], $dateRange['end']);
+            $data = $history->getHistoriqueConsommation($demandeAppro, $dateRange, $monthsList);
+
+            $this->daSoumissionValidationService->creationPDFReappro($demandeAppro, $this->daObservationService->getObservations($numDa), $monthsList, $data);
+        });
+
+        SuiviOperationService::suivre('DocuWare', function () use ($numDa) {
+            $this->daSoumissionValidationService->copyPDFToDWReapproPonctuel($numDa);
+        });
+
+        SuiviOperationService::suivre('Base de données (DA soumise à validation)', function () use ($demandeAppro) {
+            $this->daSoumissionValidationService->ajouterDansDaSoumisAValidation($demandeAppro);
+        });
+
+        return ['type' => 'success', 'message' => 'La DA a été enregistrée et soumise à validation'];
     }
 
     /** DA achat (parent). */

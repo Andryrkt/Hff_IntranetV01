@@ -91,15 +91,18 @@ function updateRowState(qteInput) {
 
   const PU = parseFloat(cellQte.dataset.dalPu) || 0;
   const qteValide = parseInt(cellQte.dataset.dalQteValideApp, 10) || 0;
+  const aQteValide = "dalQteValideApp" in cellQte.dataset; // absent en réappro ponctuel
   const qteDem = parseInt(qteInput.value, 10) || 0;
 
-  // Mise à jour du style de la ligne
+  // Mise à jour du style de la ligne (pas de surlignage en réappro ponctuel)
   const hasValue = qteInput.value.trim() !== "";
-  [...row.cells].forEach((cell) => {
-    const el = cell.firstElementChild;
-    if (!el) return;
-    el.classList.toggle("jaunatre", hasValue);
-  });
+  if (aQteValide) {
+    [...row.cells].forEach((cell) => {
+      const el = cell.firstElementChild;
+      if (!el) return;
+      el.classList.toggle("jaunatre", hasValue);
+    });
+  }
 
   // Mise à jour du montant total
   var lastCell = row.lastElementChild;
@@ -109,6 +112,9 @@ function updateRowState(qteInput) {
       : "-";
   }
 
-  // Surligne si la quantité dépasse la quantité validée
-  qteInput.classList.toggle("text-danger", qteDem > qteValide);
+  // Surligne si la quantité dépasse la quantité validée (si elle existe)
+  qteInput.classList.toggle(
+    "text-danger",
+    aQteValide && qteDem > qteValide
+  );
 }

@@ -40,6 +40,7 @@ class SuiviOperationService
     public const TYPE_DA_CREATION_AVEC_DIT         = 'DA_CREATION_AVEC_DIT';
     public const TYPE_DA_CREATION_ACHAT            = 'DA_CREATION_ACHAT';
     public const TYPE_DA_CREATION_REAPPRO_MENSUEL  = 'DA_CREATION_REAPPRO_MENSUEL';
+    public const TYPE_DA_CREATION_REAPPRO_PONCTUEL = 'DA_CREATION_REAPPRO_PONCTUEL';
     public const TYPE_DA_MODIFICATION_AVEC_DIT     = 'DA_MODIFICATION_AVEC_DIT';
     public const TYPE_DA_MODIFICATION_DIRECTE      = 'DA_MODIFICATION_DIRECTE';
     public const TYPE_DA_SUPPRESSION_LIGNE         = 'DA_SUPPRESSION_LIGNE';
@@ -97,6 +98,7 @@ class SuiviOperationService
         self::TYPE_DA_CREATION_AVEC_DIT        => 'DA - création avec DIT',
         self::TYPE_DA_CREATION_ACHAT           => 'DA - création achat (directe)',
         self::TYPE_DA_CREATION_REAPPRO_MENSUEL => 'DA - création réappro mensuel',
+        self::TYPE_DA_CREATION_REAPPRO_PONCTUEL => 'DA - réappro ponctuel (validation)',
         self::TYPE_DA_MODIFICATION_AVEC_DIT    => 'DA - modification avec DIT',
         self::TYPE_DA_MODIFICATION_DIRECTE     => 'DA - modification directe',
         self::TYPE_DA_SUPPRESSION_LIGNE        => 'DA - suppression de ligne',
