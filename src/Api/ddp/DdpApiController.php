@@ -69,6 +69,18 @@ class DdpApiController extends Controller
             /** @var DemandePaiement[] $ddps */
             $ddps = $demandePaiementRepository->findDdpByNumeroDdp($ddpNumbers);
 
+            // Avant genererNumeroCla : une DDP déjà transmise (page périmée, relance après erreur) recevrait un 2e CLA et une 2e copie DW
+            $dejaTransmises = array_map(
+                fn(DemandePaiement $ddp) => $ddp->getNumeroDdp(),
+                array_filter($ddps, fn(DemandePaiement $ddp) => !in_array($ddp->getStatut(), StatutConstants::STATUT_A_TRANSMETTRE))
+            );
+            if (!empty($dejaTransmises)) {
+                return new JsonResponse([
+                    'success' => false,
+                    'message' => 'Les demandes suivantes ont déjà été transmises ou ne sont plus à transmettre : ' . implode(', ', $dejaTransmises) . '. Veuillez actualiser la page.',
+                ]);
+            }
+
             // suivi étape par étape de la transmission (admin > historique > suivi des opérations)
             $suivi = SuiviOperationService::demarrer(SuiviOperationService::TYPE_DDP_TRANSMISSION);
             $numeroCla = $suivi->etape('Numéro CLA', fn() => $this->genererNumeroCla());

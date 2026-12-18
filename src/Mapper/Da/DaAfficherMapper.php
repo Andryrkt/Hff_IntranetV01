@@ -141,7 +141,7 @@ class DaAfficherMapper
 
         // DAL
         $dto->statutDal = !$estAppro && in_array($data->getStatutDal(), StatutDaConstant::STATUT_TRAITEMENT_APPRO) ? StatutDaConstant::TRAITEMENT_APPRO : $data->getStatutDal();
-        $dto->verouille = $dto->datype === DemandeAppro::TYPE_DA_REAPPRO_PONCTUEL ? true : $this->permissionDaService->estDaVerrouillee(
+        $dto->verouille = $this->permissionDaService->estDaVerrouillee(
             $dto->datype,
             $dto->statutDal,
             $dto->statutOr,
@@ -197,7 +197,7 @@ class DaAfficherMapper
     private function computeRightsAndUrls(DaAfficherDto $dto, DaAfficher $item, Markup $safeIconBan,  bool $estAdmin, bool $estAppro, bool $estAtelier, string $slugRedirect): void
     {
         $dto->ajouterDA = $dto->daViaOR && ($estAtelier || $estAdmin);
-        $statutDASupprimable = [StatutDaConstant::STATUT_SOUMIS_APPRO, StatutDaConstant::STATUT_SOUMIS_ATE, StatutDaConstant::STATUT_AUTORISER_EMETTEUR, StatutDaConstant::STATUT_VALIDE];
+        $statutDASupprimable = [StatutDaConstant::STATUT_EN_COURS_CREATION, StatutDaConstant::STATUT_SOUMIS_APPRO, StatutDaConstant::STATUT_SOUMIS_ATE, StatutDaConstant::STATUT_AUTORISER_EMETTEUR, StatutDaConstant::STATUT_VALIDE];
         $dto->supprimable = in_array($dto->statutDal, $statutDASupprimable) && ($dto->daViaOR || $dto->daDirect);
         $dto->demandeDevis = ($estAppro || $estAdmin) && $dto->statutDal === StatutDaConstant::STATUT_SOUMIS_APPRO && ($dto->daViaOR || $dto->daDirect);
         $dto->centrale = (!$dto->daViaOR) ? $item->getDesiCentrale() : $safeIconBan;
