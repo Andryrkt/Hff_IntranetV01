@@ -76,25 +76,9 @@ class DemandeApproReapproPonctuelFormType extends AbstractType
                 'data_service'        => $options['data']->getServiceDebiteur() ?? null,
                 'em'                  => $options['em'] ?? null,
             ])
-            ->add(
-                'codeCentrale',
-                TextType::class,
-                [
-                    'label'    => false,
-                    'required' => false
-                ]
-            )
-            ->add(
-                'desiCentrale',
-                TextType::class,
-                [
-                    'label'    => 'Centrale rattachée à la DA',
-                    'required' => false
-                ]
-            )
             ->add('DAL', CollectionType::class, [
                 'label'        => false,
-                'entry_type'   => DemandeApproLReapproFormType::class,
+                'entry_type'   => DemandeApproLReapproPonctuelFormType::class,
                 'allow_delete' => true,
                 'by_reference' => false,
                 'prototype'    => true,
