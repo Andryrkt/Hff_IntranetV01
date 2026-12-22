@@ -11,8 +11,10 @@ use App\Dto\Da\DaAfficherDto;
 use App\Entity\da\DaAfficher;
 use App\Entity\da\DaSoumissionBc;
 use App\Entity\da\DemandeAppro;
+use App\Entity\ddp\DemandePaiement;
 use App\Model\da\DaAfficherModel;
 use App\Model\da\DaSoumissionFacBlModel;
+use App\Repository\ddp\DemandePaiementRepository;
 use App\Service\da\PermissionDaService;
 use App\Service\da\PermissionSuppressionLigneDaService;
 use App\Service\Admin\UrlIdCipher;
@@ -28,6 +30,7 @@ class DaAfficherMapper
     private EntityManagerInterface $em;
     private UrlIdCipher $urlIdCipher;
     private DaAfficherModel $daAfficherModel;
+    private DemandePaiementRepository $demandePaiementRepository;
     private array $indicateursDa = [];
 
     public function __construct(
@@ -41,6 +44,7 @@ class DaAfficherMapper
         $this->daIconService = new DaIconService();
         $this->urlIdCipher = $urlIdCipher;
         $this->daAfficherModel = new DaAfficherModel();
+        $this->demandePaiementRepository = $em->getRepository(DemandePaiement::class);
     }
 
     public function map(DaAfficher $data, array $options = []): DaAfficherDto
@@ -175,13 +179,7 @@ class DaAfficherMapper
         $dto->ddpCloture = $this->getDdpStatutCloture($dto);
 
         // DDP
-        $demandePaiementRepository = $options['demandePaiementRepository'] ?? null;
-
-        if ($demandePaiementRepository  && $dto->numeroDemandeAppro) {
-            $dto->statutCompta = $demandePaiementRepository->getDernierStatutDddp($dto->numeroCde, $dto->numeroDemandeAppro);
-        } else {
-            $dto->statutCompta = null;
-        }
+        $dto->statutCompta = $this->demandePaiementRepository->getDernierStatutDddp($dto->numeroCde, $dto->numeroDemandeAppro);
 
         return $dto;
     }

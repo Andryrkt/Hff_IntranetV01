@@ -79,7 +79,6 @@ class DaListCdeFrnController extends Controller
             'estCreateur' => $this->estCreateurDaDirecte(),
             'codeAgenceUser' => $this->getSecurityService()->getCodeAgenceUser(),
             'codeServiceUser' => $this->getSecurityService()->getCodeServiceUser(),
-            'demandePaiementRepository' => $this->getEntityManager()->getRepository(DemandePaiement::class),
             'redirect' => RouteConstant::SLUG_LISTE_CDE_FRN
         ]);
 

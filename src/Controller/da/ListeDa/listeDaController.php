@@ -82,7 +82,6 @@ class listeDaController extends Controller
             'estAppro'   => $this->estAppro(),
             'estAtelier' => $this->estAtelier(),
             'estCreateur' => $this->estCreateurDaDirecte(),
-            'demandePaiementRepository' => $this->getEntityManager()->getRepository(DemandePaiement::class),
             'agenceServiceIndex' => $this->getSecurityService()->getAgenceServiceCodeIndex(),
             'redirect' => RouteConstant::SLUG_LISTE_DA
         ]);
