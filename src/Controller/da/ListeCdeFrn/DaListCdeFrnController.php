@@ -15,7 +15,7 @@ use App\Form\da\daCdeFrn\DaModalDateLivraisonType;
 use App\Form\da\daCdeFrn\DaSoumissionType;
 use App\Mapper\Da\DaAfficherMapper;
 use App\Repository\da\DaSoumissionBcRepository;
-use App\Service\Admin\UrlIdCipher;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Annotation\Route;
@@ -25,15 +25,16 @@ use Symfony\Component\Routing\Annotation\Route;
  */
 class DaListCdeFrnController extends Controller
 {
-
+    private DaAfficherMapper $daAfficherMapper;
     private DaAfficherRepository $daAfficherRepository;
     private DaSoumissionBcRepository $daSoumissionBcRepository;
 
 
-    public function __construct()
+    public function __construct(EntityManagerInterface $em, DaAfficherMapper $daAfficherMapper)
     {
         parent::__construct();
-        $em = $this->getEntityManager();
+
+        $this->daAfficherMapper = $daAfficherMapper;
         $this->daAfficherRepository = $em->getRepository(DaAfficher::class);
         $this->daSoumissionBcRepository = $em->getRepository(DaSoumissionBc::class);
     }
@@ -71,8 +72,7 @@ class DaListCdeFrnController extends Controller
 
         // Récupération et préparation des données
         $paginationData = $this->daAfficherRepository->findValidatedPaginatedDas($criteriaTab, $page, $limit, $codeSociete);
-        $daAfficherMapper = new DaAfficherMapper($this->getUrlGenerator(), $this->getEntityManager(), new UrlIdCipher());
-        $dataPrepared = $daAfficherMapper->mapList($paginationData['data'], [
+        $dataPrepared = $this->daAfficherMapper->mapList($paginationData['data'], [
             'estAdmin'   => false,
             'estAppro'   => true,
             'estAtelier' => $this->estAtelier(),
