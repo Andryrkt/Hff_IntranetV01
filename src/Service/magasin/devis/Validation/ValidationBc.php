@@ -27,9 +27,9 @@ class ValidationBc
             return true; // Validation failed
         }
 
-        // le statut de devis "A traiter" ou le statut de devis "Prix à confirmer"
-        if (empty($infoDevis) || $infoDevis['statut'] === StatutDevisNegContant::PRIX_A_CONFIRMER) {
-            $message = 'on ne peut pas soumettre un BC à validation que si la statut de la devis est encore "A traiter" ou "Prix à confirmer".';
+        // le devis n'a pas encore été envoyé au client
+        if (empty($infoDevis) || $infoDevis['statut'] !== StatutDevisNegContant::ENVOYER_CLIENT) {
+            $message = 'On ne peut soumettre un BC à validation que si le devis a été envoyé au client.';
             $this->sendNotificationDevisMagasin($message, $bcDto->numeroDevis, false);
             return true; // Validation failed
         }
@@ -37,13 +37,6 @@ class ValidationBc
         // le statut BC est en cours de validation
         if ($infoDevis && $infoDevis['statut_bc'] === StatutBcNegConstant::SOUMIS_VALIDATION) {
             $message = 'Le BC est en cours de validation.';
-            $this->sendNotificationDevisMagasin($message, $bcDto->numeroDevis, false);
-            return true; // Validation failed
-        }
-
-        // le statut de devis "Validé - à envoyer client" et le statut BC "en attent BC"
-        if ($infoDevis && $infoDevis['statut'] === StatutDevisNegContant::VALIDE_AGENCE && $infoDevis['statut_bc'] === StatutBcNegConstant::EN_ATTENTE_BC) {
-            $message = 'on ne peut pas soumettre un BC à validation que si le devis est envoyé au client et la reception du bc est en attente.';
             $this->sendNotificationDevisMagasin($message, $bcDto->numeroDevis, false);
             return true; // Validation failed
         }
