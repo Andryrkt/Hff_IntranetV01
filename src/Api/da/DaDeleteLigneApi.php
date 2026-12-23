@@ -37,16 +37,16 @@ class DaDeleteLigneApi extends Controller
         $demandeApproLs = $em->getRepository(DemandeApproL::class)->findBy($criteres);
 
         // restriction : rôle / type / statuts DA, OR, CDE lus dans da_afficher (dernière version)
-        $roles = PermissionSuppressionLigneDaService::roles($this->estAdmin(), $this->estAppro(), $this->estAtelier(), $this->estCreateurDaDirecte());
         $peutSupprimer = (new PermissionSuppressionLigneDaService())->verificateurParNumeroLigne(
             $em->getRepository(DaAfficher::class)->getLastDaAfficher($numDa),
-            $roles
+            PermissionSuppressionLigneDaService::roles($this->estAdmin(), $this->estAppro(), $this->estAtelier(), $this->estCreateurDaDirecte())
         );
+
         if ($demandeApproLs && !$peutSupprimer($ligne)) {
             return new JsonResponse([
                 'status'  => 'error',
                 'title'   => 'Suppression non autorisée',
-                'message' => "Vous n'êtes pas autorisé à supprimer une ligne de cette DA (statut ou droits insuffisants).",
+                'message' => "Vous n'êtes pas autorisé à supprimer une ligne de cette DA.",
             ], 403);
         }
 
