@@ -53,11 +53,11 @@ class DaAfficherMapper
 
     public function map(DaAfficher $data, array $options = []): DaAfficherDto
     {
-        $estAdmin           = $options['estAdmin'] ?? false;
-        $estAppro           = $options['estAppro'] ?? false;
-        $codeAgenceUser     = $options['codeAgenceUser'] ?? null;
-        $codeServiceUser    = $options['codeServiceUser'] ?? null;
-        $agenceServiceIndex = $options['agenceServiceIndex'] ?? [];
+        $estAdmin           = $this->securityService->estAdmin();
+        $estAppro           = $this->securityService->estAppro();
+        $codeAgenceUser     = $this->securityService->getCodeAgenceUser();
+        $codeServiceUser    = $this->securityService->getCodeServiceUser();
+        $agenceServiceIndex = $this->securityService->getAgenceServiceCodeIndex();
         $slugRedirect       = $options['redirect'] ?? "-";
 
         $isListCdeFrn       = $slugRedirect === RouteConstant::SLUG_LISTE_CDE_FRN;

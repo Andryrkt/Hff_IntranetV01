@@ -78,9 +78,6 @@ class listeDaController extends Controller
 
         // Préparation des données pour la vue (Via Presenter avec Cache)
         $dataPrepared = $this->daAfficherMapper->mapList($paginationData['data'], [
-            'estAdmin'   => $this->estAdmin(),
-            'estAppro'   => $this->estAppro(),
-            'agenceServiceIndex' => $this->getSecurityService()->getAgenceServiceCodeIndex(),
             'redirect' => RouteConstant::SLUG_LISTE_DA
         ]);
 

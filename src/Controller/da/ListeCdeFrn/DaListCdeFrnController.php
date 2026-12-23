@@ -73,10 +73,6 @@ class DaListCdeFrnController extends Controller
         // Récupération et préparation des données
         $paginationData = $this->daAfficherRepository->findValidatedPaginatedDas($criteriaTab, $page, $limit, $codeSociete);
         $dataPrepared = $this->daAfficherMapper->mapList($paginationData['data'], [
-            'estAdmin'   => false,
-            'estAppro'   => true,
-            'codeAgenceUser' => $this->getSecurityService()->getCodeAgenceUser(),
-            'codeServiceUser' => $this->getSecurityService()->getCodeServiceUser(),
             'redirect' => RouteConstant::SLUG_LISTE_CDE_FRN
         ]);
 
