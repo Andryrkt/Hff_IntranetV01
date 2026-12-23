@@ -50,15 +50,8 @@ class PermissionSuppressionLigneDaService
                 StatutDaConstant::STATUT_VALIDE       => ['statutCde' => self::CDE_NON_COMMANDEE],
             ],
         ],
-        'atelier' => [
+        'demandeur' => [
             'daType'  => self::TYPES_DA,
-            'statuts' => [
-                StatutDaConstant::STATUT_SOUMIS_ATE         => true,
-                StatutDaConstant::STATUT_AUTORISER_EMETTEUR => true,
-            ],
-        ],
-        'createur_da_directe' => [
-            'daType'  => [DemandeAppro::TYPE_DA_DIRECT],
             'statuts' => [
                 StatutDaConstant::STATUT_SOUMIS_ATE         => true,
                 StatutDaConstant::STATUT_AUTORISER_EMETTEUR => true,
@@ -117,13 +110,12 @@ class PermissionSuppressionLigneDaService
     }
 
     /** Construit la liste des rôles à partir des booléens habituels. */
-    public static function roles(bool $estAdmin, bool $estAppro, bool $estAtelier, bool $estCreateur): array
+    public static function roles(bool $estAdmin, bool $estAppro, bool $isDemandeur): array
     {
         return array_keys(array_filter([
-            'admin'               => $estAdmin,
-            'appro'               => $estAppro,
-            'atelier'             => $estAtelier,
-            'createur_da_directe' => $estCreateur,
+            'admin'     => $estAdmin,
+            'appro'     => $estAppro,
+            'demandeur' => $isDemandeur,
         ]));
     }
 }

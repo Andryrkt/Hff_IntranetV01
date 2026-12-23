@@ -71,7 +71,7 @@ class DaEditAvecDitController extends Controller
         return $this->render('da/edit-avec-dit.html.twig', [
             'form'         => $form->createView(),
             'observations' => $observations,
-            'peutModifier' => $this->daEditionService->peutModifier($demandeAppro->getStatutDal(), $this->estAtelier()),
+            'peutModifier' => $this->daEditionService->peutModifier($demandeAppro->getStatutDal(), $this->isDemandeur($demandeAppro->getDemandeur())),
             'numDa'        => $numDa,
         ]);
     }

@@ -79,7 +79,7 @@ class DaDetailDirectController extends Controller
 			$demandeAppro->getDAL(),
 			(new PermissionSuppressionLigneDaService())->verificateurParNumeroLigne(
 				$this->getEntityManager()->getRepository(DaAfficher::class)->getLastDaAfficher($demandeAppro->getNumeroDemandeAppro()),
-				PermissionSuppressionLigneDaService::roles($this->estAdmin(), $this->estAppro(), $this->estAtelier(), $this->estCreateurDaDirecte())
+				PermissionSuppressionLigneDaService::roles($this->estAdmin(), $this->estAppro(), $this->isDemandeur($demandeAppro->getDemandeur()))
 			)
 		);
 
@@ -102,7 +102,7 @@ class DaDetailDirectController extends Controller
 			'classStatutDa'    		    => $statutEtAction['classStatutDa'],
 			'action'      		        => $statutEtAction['action'],
 			'statutAutoriserModifAte' 	=> $statutDa === StatutDaConstant::STATUT_AUTORISER_EMETTEUR,
-			'estCreateurDaDirecte'      => $this->estCreateurDaDirecte(),
+			'isDemandeur'       		=> $this->isDemandeur($demandeAppro->getDemandeur()),
 			'estAppro'          		=> $this->estAppro(),
 			'timelineData'      		=> $timeLineData,
 		]);

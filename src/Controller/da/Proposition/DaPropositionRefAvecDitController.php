@@ -81,6 +81,8 @@ class DaPropositionRefAvecDitController extends Controller
 
         $fichiers = $this->docRattacheService->getAllAttachedFiles($da);
 
+        $isDemandeur = $this->isDemandeur($da->getDemandeur()) && !$this->estAppro();
+
         return $this->render("da/proposition.html.twig", [
             'demandeAppro'            => $da,
             'id'                      => $id,
@@ -95,17 +97,17 @@ class DaPropositionRefAvecDitController extends Controller
             'fichiers'                => $fichiers,
             'connectedUser'           => $this->userDataService->getUser(),
             'statutAutoriserModifAte' => $da->getStatutDal() === StatutDaConstant::STATUT_AUTORISER_EMETTEUR,
-            'estAte'                  => $this->estAtelier(),
+            'isDemandeur'             => $isDemandeur,
             'estAppro'                => $this->estAppro(),
-            'nePeutPasModifier'       => $this->nePeutPasModifier($da),
+            'nePeutPasModifier'       => $this->nePeutPasModifier($da, $isDemandeur),
             'propValTemplate'         => 'proposition-validation-avec-dit',
             'dossierJS'               => 'propositionAvecDit',
         ]);
     }
 
-    private function nePeutPasModifier(DemandeAppro $demandeAppro)
+    private function nePeutPasModifier(DemandeAppro $demandeAppro, bool $isDemandeur)
     {
-        return ($this->estAtelier() && ($demandeAppro->getStatutDal() == StatutDaConstant::STATUT_SOUMIS_APPRO || $demandeAppro->getStatutDal() == StatutDaConstant::STATUT_VALIDE));
+        return ($isDemandeur && ($demandeAppro->getStatutDal() == StatutDaConstant::STATUT_SOUMIS_APPRO || $demandeAppro->getStatutDal() == StatutDaConstant::STATUT_VALIDE));
     }
 
     private function traitementFormulaire($form, $formObservation, Request $request, DemandeAppro $da)

@@ -55,21 +55,8 @@ class PermissionDaService
                 StatutDaConstant::STATUT_EN_COURS_PROPOSITION => true
             ]
         ],
-        'atelier' => [
+        'demandeur' => [
             'daType' => self::ALL_DA_TYPES,
-            'statuts' => [
-                StatutDaConstant::STATUT_SOUMIS_ATE          => true,
-                StatutDaConstant::STATUT_EN_COURS_CREATION   => true,
-                StatutDaConstant::STATUT_AUTORISER_EMETTEUR  => true,
-            ]
-        ],
-        'createur_da_directe' => [
-            'daType' => [
-                DemandeAppro::TYPE_DA_DIRECT,
-                DemandeAppro::TYPE_DA_PARENT,
-                DemandeAppro::TYPE_DA_REAPPRO_MENSUEL,
-                DemandeAppro::TYPE_DA_REAPPRO_PONCTUEL,
-            ],
             'statuts' => [
                 StatutDaConstant::STATUT_SOUMIS_ATE          => true,
                 StatutDaConstant::STATUT_EN_COURS_CREATION   => true,
@@ -88,19 +75,17 @@ class PermissionDaService
      * @param string|null $statut    Statut complémentaire (OR ou DW)
      * @param bool        $estAdmin  Vrai si l'utilisateur est administrateur
      * @param bool        $estAppro  Vrai si l'utilisateur est approvisionneur
-     * @param bool        $estAtelier Vrai si l'utilisateur est membre de l'atelier
-     * @param bool        $estCreateurDaDirecte Vrai si l'utilisateur est le créateur d'une DA directe
+     * @param bool        $isDemandeur Vrai si l'utilisateur est le demandeur de la DA
      *
      * @return bool True si la DA doit être verrouillée, False sinon
      */
-    public function estDaVerrouillee(int $daType, string $statutDa, ?string $statut, bool $estAdmin, bool $estAppro, bool $estAtelier, bool $estCreateurDaDirecte): bool
+    public function estDaVerrouillee(int $daType, string $statutDa, ?string $statut, bool $estAdmin, bool $estAppro, bool $isDemandeur): bool
     {
         $roles = [];
 
         if ($estAdmin) $roles[] = 'admin';
         if ($estAppro) $roles[] = 'appro';
-        if ($estAtelier) $roles[] = 'atelier';
-        if ($estCreateurDaDirecte) $roles[] = 'createur_da_directe';
+        if ($isDemandeur) $roles[] = 'demandeur';
 
         foreach ($roles as $role) {
             if ($this->canRoleEditDa($role, $daType, $statutDa, $statut)) return false; // déverrouillage si au moins un rôle est autorisé

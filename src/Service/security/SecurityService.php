@@ -50,8 +50,8 @@ class SecurityService
     private array $routeParamsCourants = [];
 
     private ?bool $estAdmin = null;
-    private ?bool $estAtelier = null;
-    private ?bool $estCreateurDaDirecte = null;
+    /** @var array<string,bool> résultat par demandeur (une liste contient plusieurs demandeurs) */
+    private array $isDemandeur = [];
     private ?bool $estAppro = null;
     private ?bool $estFinance = null;
     private ?bool $estRH = null;
@@ -164,26 +164,13 @@ class SecurityService
         return $this->estAdmin;
     }
 
-    /** 
-     * Vérifie si l'utilisateur connecté est ATELIER par le fait qu'il peut créer un DIT (ie qui a accès à la page de création de DIT)
+    /**
+     * Vérifie si l'utilisateur connecté est le demandeur donné (ex: $demandeAppro->getDemandeur())
      */
-    public function estAtelier(): bool
+    public function isDemandeur(?string $demandeur): bool
     {
-        if ($this->estAtelier === null) {
-            $this->estAtelier = in_array($this->dataService->getCodeServiceUser(), ['ATE', 'MAS']);
-        }
-        return $this->estAtelier;
-    }
-
-    /** 
-     * Vérifie si l'utilisateur connecté est CREATEUR DA DIRECTE par le fait qu'il peut créer un DA DIRECTE (ie qui a accès à la page de création de DA)
-     */
-    public function estCreateurDaDirecte(): bool
-    {
-        if ($this->estCreateurDaDirecte === null) {
-            $this->estCreateurDaDirecte = $this->verifierPermission(self::PERMISSION_VOIR, 'da_new_achat');
-        }
-        return $this->estCreateurDaDirecte;
+        // casse ignorée : la session garde le nom tel que saisi à la connexion
+        return $this->isDemandeur[(string) $demandeur] ??= !empty($demandeur) && strcasecmp(trim($demandeur), trim((string) $this->getUserName())) === 0;
     }
 
     /**

@@ -80,8 +80,6 @@ class listeDaController extends Controller
         $dataPrepared = $this->daAfficherMapper->mapList($paginationData['data'], [
             'estAdmin'   => $this->estAdmin(),
             'estAppro'   => $this->estAppro(),
-            'estAtelier' => $this->estAtelier(),
-            'estCreateur' => $this->estCreateurDaDirecte(),
             'agenceServiceIndex' => $this->getSecurityService()->getAgenceServiceCodeIndex(),
             'redirect' => RouteConstant::SLUG_LISTE_DA
         ]);

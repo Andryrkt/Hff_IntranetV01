@@ -60,7 +60,6 @@ class DaEditDirectController extends Controller
         $demandeAppro = $this->demandeApproRepository->find($id); // recupération de la DA
         $numDa = $demandeAppro->getNumeroDemandeAppro();
 
-        $estCreateurDeDADirecte = $this->estCreateurDaDirecte();
         $ancienDals = $this->daEditionService->getAncienDAL($demandeAppro);
 
         $form = $this->getFormFactory()->createBuilder(DemandeApproDirectFormType::class, $demandeAppro)->getForm();
@@ -72,7 +71,7 @@ class DaEditDirectController extends Controller
         return $this->render('da/edit-da-direct.html.twig', [
             'form'              => $form->createView(),
             'observations'      => $observations,
-            'peutModifier'      => $this->daEditionService->peutModifier($demandeAppro->getStatutDal(), $estCreateurDeDADirecte),
+            'peutModifier'      => $this->daEditionService->peutModifier($demandeAppro->getStatutDal(), $this->isDemandeur($demandeAppro->getDemandeur())),
             'numDa'             => $numDa,
         ]);
     }

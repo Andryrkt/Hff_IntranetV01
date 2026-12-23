@@ -18,6 +18,7 @@ use App\Repository\ddp\DemandePaiementRepository;
 use App\Service\da\PermissionDaService;
 use App\Service\da\PermissionSuppressionLigneDaService;
 use App\Service\Admin\UrlIdCipher;
+use App\Service\security\SecurityService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Twig\Markup;
@@ -29,6 +30,7 @@ class DaAfficherMapper
     private DaIconService $daIconService;
     private EntityManagerInterface $em;
     private UrlIdCipher $urlIdCipher;
+    private SecurityService $securityService;
     private DaAfficherModel $daAfficherModel;
     private DemandePaiementRepository $demandePaiementRepository;
     private array $indicateursDa = [];
@@ -36,13 +38,15 @@ class DaAfficherMapper
     public function __construct(
         UrlGeneratorInterface $router,
         EntityManagerInterface $em,
-        UrlIdCipher $urlIdCipher
+        UrlIdCipher $urlIdCipher,
+        SecurityService $securityService
     ) {
         $this->em = $em;
         $this->router = $router;
         $this->permissionDaService = new PermissionDaService();
         $this->daIconService = new DaIconService();
         $this->urlIdCipher = $urlIdCipher;
+        $this->securityService = $securityService;
         $this->daAfficherModel = new DaAfficherModel();
         $this->demandePaiementRepository = $em->getRepository(DemandePaiement::class);
     }
@@ -51,8 +55,6 @@ class DaAfficherMapper
     {
         $estAdmin           = $options['estAdmin'] ?? false;
         $estAppro           = $options['estAppro'] ?? false;
-        $estCreateur        = $options['estCreateur'] ?? false;
-        $estAtelier         = $options['estAtelier'] ?? false;
         $codeAgenceUser     = $options['codeAgenceUser'] ?? null;
         $codeServiceUser    = $options['codeServiceUser'] ?? null;
         $agenceServiceIndex = $options['agenceServiceIndex'] ?? [];
@@ -105,6 +107,7 @@ class DaAfficherMapper
 
         // demandeur
         $dto->demandeur = $data->getDemandeur();
+        $isDemandeur = $this->securityService->isDemandeur($dto->demandeur);
         $dto->dateDemande = $data->getDateDemande() ? $data->getDateDemande()->format('d/m/Y') : null;
 
         // Consultateur
@@ -152,8 +155,7 @@ class DaAfficherMapper
             $dto->statutOr,
             $estAdmin,
             $estAppro,
-            $estAtelier,
-            $estCreateur
+            $isDemandeur
         );
 
         // DIT
@@ -161,7 +163,7 @@ class DaAfficherMapper
         $dto->niveauUrgence = $dto->daReapproMensuel ? $safeIconBan : $data->getNiveauUrgence();
 
         // Calculs de droits & URLs (Actions & URLs)
-        $this->computeRightsAndUrls($dto, $data, $safeIconBan, $estAdmin, $estAppro, $estAtelier, $slugRedirect, $estCreateur);
+        $this->computeRightsAndUrls($dto, $data, $safeIconBan, $estAdmin, $estAppro, $isDemandeur, $slugRedirect);
 
         // HTML Attributes
         $dto->tdNumCdeAttributes = $this->prepareTdNumCdeAttributes($dto);
@@ -193,12 +195,12 @@ class DaAfficherMapper
         return $datasPrepared;
     }
 
-    private function computeRightsAndUrls(DaAfficherDto $dto, DaAfficher $item, Markup $safeIconBan,  bool $estAdmin, bool $estAppro, bool $estAtelier, string $slugRedirect, bool $estCreateur = false): void
+    private function computeRightsAndUrls(DaAfficherDto $dto, DaAfficher $item, Markup $safeIconBan,  bool $estAdmin, bool $estAppro, bool $isDemandeur, string $slugRedirect): void
     {
-        $dto->ajouterDA = $dto->daViaOR && ($estAtelier || $estAdmin);
+        $dto->ajouterDA = $dto->daViaOR && ($isDemandeur || $estAdmin);
         $dto->supprimable = (new PermissionSuppressionLigneDaService())->peutSupprimerLigne(
             $item,
-            PermissionSuppressionLigneDaService::roles($estAdmin, $estAppro, $estAtelier, $estCreateur)
+            PermissionSuppressionLigneDaService::roles($estAdmin, $estAppro, $isDemandeur)
         );
         $dto->demandeDevis = ($estAppro || $estAdmin) && $dto->statutDal === StatutDaConstant::STATUT_SOUMIS_APPRO && ($dto->daViaOR || $dto->daDirect);
         $dto->centrale = (!$dto->daViaOR) ? $item->getDesiCentrale() : $safeIconBan;

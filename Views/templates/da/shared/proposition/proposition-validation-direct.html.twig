@@ -23,7 +23,7 @@
 <div id="child-prototype" style="display: none;">
 	{{ form_widget(form.DALR.vars.prototype)|raw }}
 </div>
-<div class="{{ nePeutPasModifier or estCreateurDaDirecte ? 'd-none' : '' }}">
+<div class="{{ nePeutPasModifier or isDemandeur ? 'd-none' : '' }}">
 	{{ form_row(form.observation) }}
 	<div class="d-none">
 		{{ form_row(form.statutChange) }}
@@ -44,7 +44,7 @@
 			</button>
 		</div>
 		<div>
-			<a href="{{ urlModifierDa }}" class="btn bouton mb-2 {{ estCreateurDaDirecte and not estAppro and not nePeutPasModifier ? '' : 'd-none' }}" target="_blank">
+			<a href="{{ urlModifierDa }}" class="btn bouton mb-2 {{ isDemandeur and not estAppro and not nePeutPasModifier ? '' : 'd-none' }}" target="_blank">
 				Modifier la demande
 			</a>
 			<button type="submit" class="btn bouton mb-2 d-none" name="observation">
@@ -61,7 +61,7 @@
 	</div>
 	<div id="validationButtons" class="{{ estAppro ? 'd-none' : '' }}">
 		<div>
-			<button type="submit" class="btn bouton mb-2 {{ estCreateurDaDirecte and not estAppro and not nePeutPasModifier ? '' : 'd-none' }}" id="envoyerSelections" name="changement">
+			<button type="submit" class="btn bouton mb-2 {{ isDemandeur and not estAppro and not nePeutPasModifier ? '' : 'd-none' }}" id="envoyerSelections" name="changement">
 				Soumettre à validation
 				<i class="fa-solid fa-square-arrow-up-right"></i>
 			</button>

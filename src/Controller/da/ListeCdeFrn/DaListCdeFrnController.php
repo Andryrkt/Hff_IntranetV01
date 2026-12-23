@@ -75,8 +75,6 @@ class DaListCdeFrnController extends Controller
         $dataPrepared = $this->daAfficherMapper->mapList($paginationData['data'], [
             'estAdmin'   => false,
             'estAppro'   => true,
-            'estAtelier' => $this->estAtelier(),
-            'estCreateur' => $this->estCreateurDaDirecte(),
             'codeAgenceUser' => $this->getSecurityService()->getCodeAgenceUser(),
             'codeServiceUser' => $this->getSecurityService()->getCodeServiceUser(),
             'redirect' => RouteConstant::SLUG_LISTE_CDE_FRN

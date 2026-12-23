@@ -515,19 +515,11 @@ class Controller
     }
 
     /** 
-     * Vérifie si l'utilisateur connecté est ATELIER par le fait qu'il peut créer un DIT (ie qui a accès à la page de création de DIT)
+     * Vérifie si l'utilisateur connecté est le demandeur donné (ex: $demandeAppro->getDemandeur())
      */
-    protected function estAtelier(): bool
+    protected function isDemandeur(?string $demandeur): bool
     {
-        return $this->getSecurityService()->estAtelier();
-    }
-
-    /** 
-     * Vérifie si l'utilisateur connecté est CREATEUR DA DIRECTE par le fait qu'il peut créer un DA DIRECTE (ie qui a accès à la page de création de DA)
-     */
-    protected function estCreateurDaDirecte(): bool
-    {
-        return $this->getSecurityService()->estCreateurDaDirecte();
+        return $this->getSecurityService()->isDemandeur($demandeur);
     }
 
     /**

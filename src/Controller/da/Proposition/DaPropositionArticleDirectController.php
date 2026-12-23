@@ -95,7 +95,7 @@ class DaPropositionArticleDirectController extends Controller
             'numDa'                   => $numDa,
             'connectedUser'           => $this->userDataService->getUser(),
             'statutAutoriserModifAte' => $da->getStatutDal() === StatutDaConstant::STATUT_AUTORISER_EMETTEUR,
-            'estCreateurDaDirecte'    => $this->estCreateurDaDirecte(),
+            'isDemandeur'             => $this->isDemandeur($da->getDemandeur()),
             'estAppro'                => $this->estAppro(),
             'nePeutPasModifier'       => $this->nePeutPasModifier($da),
             'propValTemplate'         => 'proposition-validation-direct',
@@ -105,7 +105,7 @@ class DaPropositionArticleDirectController extends Controller
 
     private function nePeutPasModifier(DemandeAppro $demandeAppro)
     {
-        return ($this->estCreateurDaDirecte() && ($demandeAppro->getStatutDal() == StatutDaConstant::STATUT_SOUMIS_APPRO || $demandeAppro->getStatutDal() == StatutDaConstant::STATUT_VALIDE));
+        return ($this->isDemandeur($demandeAppro->getDemandeur()) && ($demandeAppro->getStatutDal() == StatutDaConstant::STATUT_SOUMIS_APPRO || $demandeAppro->getStatutDal() == StatutDaConstant::STATUT_VALIDE));
     }
 
     private function traitementFormulaire($form, $formObservation, Request $request, DemandeAppro $da)

@@ -37,9 +37,11 @@ class DaDeleteLigneApi extends Controller
         $demandeApproLs = $em->getRepository(DemandeApproL::class)->findBy($criteres);
 
         // restriction : rôle / type / statuts DA, OR, CDE lus dans da_afficher (dernière version)
+        $daAffichers = $em->getRepository(DaAfficher::class)->getLastDaAfficher($numDa);
+        $demandeur = $daAffichers ? $daAffichers[0]->getDemandeur() : null;
         $peutSupprimer = (new PermissionSuppressionLigneDaService())->verificateurParNumeroLigne(
-            $em->getRepository(DaAfficher::class)->getLastDaAfficher($numDa),
-            PermissionSuppressionLigneDaService::roles($this->estAdmin(), $this->estAppro(), $this->estAtelier(), $this->estCreateurDaDirecte())
+            $daAffichers,
+            PermissionSuppressionLigneDaService::roles($this->estAdmin(), $this->estAppro(), $this->isDemandeur($demandeur))
         );
 
         if ($demandeApproLs && !$peutSupprimer($ligne)) {
